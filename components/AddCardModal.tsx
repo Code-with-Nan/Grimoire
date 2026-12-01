@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Plus } from 'lucide-react';
 import { Flashcard } from '../data/types';
 
 interface AddCardModalProps {
@@ -15,6 +15,46 @@ interface DraftCard {
   definition: string;
 }
 
+const INPUT_BASE =
+  'w-full px-4 rounded-xl bg-white/[0.04] border border-white/[0.08] text-base text-white placeholder-white/40 outline-none transition focus:border-[#4255FF]/60 focus:shadow-[0_0_0_3px_rgba(66,85,255,0.15)]';
+
+/** Definition textarea: starts at 48px and auto-grows with content */
+function AutoTextarea({
+  value,
+  onChange,
+  onKeyDown,
+  placeholder,
+  labelId,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  placeholder: string;
+  labelId: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = '48px';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      id={labelId}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
+      placeholder={placeholder}
+      rows={1}
+      className={`${INPUT_BASE} h-auto min-h-12 py-3 resize-none overflow-hidden leading-6`}
+    />
+  );
+}
+
 export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModalProps) {
   const [cards, setCards] = useState<DraftCard[]>([{ term: '', definition: '' }]);
 
@@ -22,7 +62,9 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
     setCards((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
 
   const addRow = () => setCards((prev) => [...prev, { term: '', definition: '' }]);
-  const removeRow = (idx: number) => setCards((prev) => prev.filter((_, i) => i !== idx));
+
+  const removeRow = (idx: number) =>
+    setCards((prev) => prev.filter((_, i) => i !== idx));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,85 +73,152 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
     onAdd(valid.map((c) => ({ term: c.term.trim(), definition: c.definition.trim() })));
   };
 
+  const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      e.currentTarget.requestSubmit();
+    }
+  };
+
+  const handleDefinitionKeyDown = (idx: number) =>
+    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // Tab from the last Definition adds a new row
+      if (e.key === 'Tab' && !e.shiftKey && idx === cards.length - 1) {
+        e.preventDefault();
+        addRow();
+      }
+    };
+
+  const validCount = cards.filter((c) => c.term.trim() && c.definition.trim()).length;
+  const multi = cards.length > 1;
+
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[#1A1D3D] border border-[#2E3856] rounded-2xl max-w-lg w-full p-6 shadow-2xl flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between shrink-0 mb-5">
-          <div>
-            <h2 className="text-lg font-bold text-white">Add Cards</h2>
-            <p className="text-xs text-[#939BB4] mt-0.5">to &ldquo;{deckTitle}&rdquo;</p>
-          </div>
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[6px] flex items-end sm:items-center sm:justify-center p-4 sm:p-8 pb-0 sm:pb-8"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add cards"
+      onClick={onClose}
+    >
+      <div
+        className="modal-enter w-full sm:max-w-[560px] bg-[#1A1D3D] border border-white/[0.08] rounded-t-[20px] sm:rounded-[20px] shadow-[0_24px_64px_rgba(0,0,0,0.5)] p-8 max-h-[92vh] sm:max-h-[90vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-[20px] font-semibold text-white">New cards</h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#939BB4] hover:text-white hover:bg-[#2E3856]"
+            aria-label="Close"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.06] transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
+        <p className="mt-1 text-sm text-white/60">in &ldquo;{deckTitle}&rdquo;</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 overflow-hidden">
-          <div className="overflow-y-auto space-y-3 pr-1" style={{ maxHeight: '400px' }}>
-            {cards.map((card, idx) => (
-              <div
-                key={idx}
-                className="bg-[#0A092D] border border-[#2E3856] rounded-xl p-4 space-y-2.5 group"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-bold uppercase text-[#586380]">
-                    Card {idx + 1}
-                  </span>
-                  {cards.length > 1 && (
+        {/* Form */}
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={handleFormKeyDown}
+          className="flex flex-col min-h-0 flex-1 mt-6"
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="space-y-6">
+              {cards.map((card, idx) => (
+                <div key={idx} className="group relative flex gap-4">
+                  {/* Row number — fixed 24px gutter, multiple rows only */}
+                  {multi && (
+                    <span
+                      aria-hidden
+                      className="w-6 shrink-0 pt-6 text-xs text-white/40 text-center tabular-nums"
+                    >
+                      {idx + 1}
+                    </span>
+                  )}
+
+                  {/* Term / Definition — equal columns */}
+                  <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div>
+                      <label
+                        htmlFor={`card-term-${idx}`}
+                        className="block text-xs text-white/60 mb-2"
+                      >
+                        Term
+                      </label>
+                      <input
+                        id={`card-term-${idx}`}
+                        type="text"
+                        value={card.term}
+                        onChange={(e) => update(idx, 'term', e.target.value)}
+                        placeholder="e.g. hidden"
+                        className={`${INPUT_BASE} h-12`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={`card-def-${idx}`}
+                        className="block text-xs text-white/60 mb-2"
+                      >
+                        Definition
+                      </label>
+                      <AutoTextarea
+                        labelId={`card-def-${idx}`}
+                        value={card.definition}
+                        onChange={(v) => update(idx, 'definition', v)}
+                        onKeyDown={handleDefinitionKeyDown(idx)}
+                        placeholder="e.g. not visible"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Remove — hover only, multiple rows only */}
+                  {multi && (
                     <button
                       type="button"
                       onClick={() => removeRow(idx)}
-                      className="p-1 rounded text-[#586380] hover:text-red-400 hover:bg-red-400/10 transition opacity-0 group-hover:opacity-100"
+                      aria-label={`Remove card ${idx + 1}`}
+                      className="absolute right-0 top-0 sm:static shrink-0 w-4 h-4 sm:mt-6 rounded-md text-white/40 hover:text-white transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   )}
                 </div>
-                <input
-                  type="text"
-                  value={card.term}
-                  onChange={(e) => update(idx, 'term', e.target.value)}
-                  placeholder="Front (Term)"
-                  className="w-full bg-transparent border-b border-[#2E3856] focus:border-[#4255FF] py-1.5 text-sm text-white outline-none placeholder-[#586380]"
-                />
-                <textarea
-                  rows={2}
-                  value={card.definition}
-                  onChange={(e) => update(idx, 'definition', e.target.value)}
-                  placeholder="Back (Definition)"
-                  className="w-full bg-transparent border-b border-[#2E3856] focus:border-[#4255FF] py-1.5 text-sm text-[#D9DDE8] outline-none resize-none placeholder-[#586380]"
-                />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          <button
-            type="button"
-            onClick={addRow}
-            className="flex items-center gap-2 text-xs font-bold text-[#4255FF] hover:text-[#7583FF] transition self-start"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Another card
-          </button>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#2E3856] shrink-0">
+            {/* Add another row */}
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-bold text-[#939BB4] hover:text-white"
+              onClick={addRow}
+              className="w-full h-11 mt-4 rounded-xl border border-dashed border-white/[0.12] text-sm text-white/60 hover:text-white/90 hover:border-white/25 transition flex items-center justify-center gap-2"
             >
-              Cancel
+              <Plus className="w-4 h-4" />
+              Add another card
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-lg bg-[#4255FF] hover:bg-[#3546E0] text-xs font-bold text-white transition"
-            >
-              Add {cards.filter((c) => c.term.trim()).length || ''} Card
-              {cards.filter((c) => c.term.trim()).length !== 1 ? 's' : ''}
-            </button>
+          </div>
+
+          {/* Footer */}
+          <div className="mt-8 pt-6 border-t border-white/[0.06] flex items-center justify-between gap-4">
+            <span className="text-sm text-white/60">
+              {validCount} of {cards.length} ready
+            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-10 px-4 rounded-xl text-sm text-white/60 hover:text-white hover:bg-white/[0.06] transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={validCount === 0}
+                className="h-10 min-w-[120px] px-4 rounded-xl bg-[#4255FF] hover:bg-[#3546E0] text-sm font-semibold text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Add {validCount || ''} card{validCount !== 1 ? 's' : ''}
+              </button>
+            </div>
           </div>
         </form>
       </div>

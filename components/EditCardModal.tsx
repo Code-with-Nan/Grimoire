@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Pencil } from 'lucide-react';
 import { Flashcard } from '../data/types';
 
 interface EditCardModalProps {
@@ -21,13 +21,24 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[#1A1D3D] border border-[#2E3856] rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Edit Card</h2>
+    <div
+      className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit card"
+    >
+      <div className="bg-[#1A1D3D] rounded-3xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-[#4255FF] flex items-center justify-center shrink-0">
+              <Pencil className="w-4 h-4 text-white" />
+            </div>
+            <h2 className="text-base font-bold text-white">Edit Card</h2>
+          </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#939BB4] hover:text-white hover:bg-[#2E3856]"
+            aria-label="Close"
+            className="p-2 rounded-xl text-[#939BB4] hover:text-white hover:bg-[#2E3856] transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -35,28 +46,30 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase text-[#939BB4] mb-1">
+            <label htmlFor="edit-term" className="block text-[11px] font-bold uppercase tracking-widest text-[#939BB4] mb-1.5">
               Term (Front)
             </label>
             <input
+              id="edit-term"
               type="text"
               required
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              className="w-full bg-[#0A092D] border border-[#2E3856] focus:border-[#4255FF] rounded-lg px-3.5 py-2.5 text-sm text-white outline-none"
+              className="control-flat rounded-xl"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase text-[#939BB4] mb-1">
+            <label htmlFor="edit-def" className="block text-[11px] font-bold uppercase tracking-widest text-[#939BB4] mb-1.5">
               Definition (Back)
             </label>
             <textarea
+              id="edit-def"
               required
               rows={4}
               value={definition}
               onChange={(e) => setDefinition(e.target.value)}
-              className="w-full bg-[#0A092D] border border-[#2E3856] focus:border-[#4255FF] rounded-lg px-3.5 py-2.5 text-sm text-white outline-none resize-none"
+              className="control-flat rounded-xl text-[#D9DDE8] resize-none"
             />
           </div>
 
@@ -64,13 +77,13 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-bold text-[#939BB4] hover:text-white"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-[#939BB4] hover:text-white hover:bg-[#2E3856] transition"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#4255FF] hover:bg-[#3546E0] text-xs font-bold text-white transition"
+              className="px-5 py-2 rounded-xl bg-[#4255FF] hover:bg-[#3546E0] text-xs font-bold text-white transition"
             >
               Save Changes
             </button>
