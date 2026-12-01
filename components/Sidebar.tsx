@@ -1,7 +1,8 @@
 "use client";
 
-import { Home, FolderOpen, Layers, Trash2 } from 'lucide-react';
+import { Home, FolderOpen, Layers, Trash2, ChevronsLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { motion } from 'framer-motion';
 import { ActiveNav, FlashcardDeck } from '../data/types';
 
 interface SidebarProps {
@@ -11,6 +12,7 @@ interface SidebarProps {
   selectedDeckId: string;
   onSelectDeck: (deckId: string) => void;
   onDeleteDeck: (deckId: string) => void;
+  onToggleSidebar: () => void;
 }
 
 function NavButton({
@@ -27,13 +29,13 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg text-sm transition ${
+      className={`w-full flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition ${
         active
-          ? 'bg-[#1A1D3D] text-white'
-          : 'text-[#939BB4] hover:text-white hover:bg-[#1A1D3D]/60'
+          ? 'bg-[var(--surface-active)] text-[var(--text-primary)]'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
       }`}
     >
-      <span className={active ? 'text-[#D9DDE8]' : 'text-[#586380]'}>{icon}</span>
+      <span className={active ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'}>{icon}</span>
       {label}
     </button>
   );
@@ -46,11 +48,30 @@ export default function Sidebar({
   selectedDeckId,
   onSelectDeck,
   onDeleteDeck,
+  onToggleSidebar,
 }: SidebarProps) {
   return (
-    <aside className="w-[220px] shrink-0 px-4 py-6 bg-[#040505] overflow-y-auto">
-      {/* Primary nav — 12px between items */}
-      <nav className="space-y-3">
+    <motion.aside
+      initial={{ opacity: 0, x: -16 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -16 }}
+      transition={{ duration: 0.22, ease: 'easeOut' }}
+      className="w-[248px] shrink-0 px-4 py-8 bg-[var(--surface-sidebar)] border-r border-[var(--border-hairline)] overflow-y-auto"
+    >
+      {/* Collapse */}
+      <div className="flex items-center justify-end px-3 mb-6">
+        <button
+          onClick={onToggleSidebar}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+          className="p-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
+        >
+          <ChevronsLeft className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Primary nav */}
+      <nav className="space-y-1">
         <NavButton
           active={activeNav === 'home'}
           onClick={() => onNavChange('home')}
@@ -72,38 +93,38 @@ export default function Sidebar({
       </nav>
 
       {/* Deck list */}
-      <div className="mt-8">
-        <p className="px-4 mb-3 text-xs text-[#586380]">
+      <div className="mt-8 pt-4 border-t border-[var(--border-hairline)]">
+        <p className="px-3 mb-2 text-[11px] uppercase tracking-widest text-[var(--text-tertiary)]">
           Decks · {decks.length}
         </p>
-        <div className="space-y-3">
+        <div className="space-y-0.5">
           {decks.map((deck) => {
             const selected = selectedDeckId === deck.id && activeNav === 'flashcards';
             return (
               <div
                 key={deck.id}
-                className={`group flex items-center rounded-lg transition ${
-                  selected ? 'bg-[#1A1D3D]' : 'hover:bg-[#1A1D3D]/60'
+                className={`group flex items-center rounded-md transition ${
+                  selected ? 'bg-[var(--surface-active)]' : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 <button
                   onClick={() => onSelectDeck(deck.id)}
-                  className={`flex-1 min-w-0 text-left px-4 py-2 text-sm truncate transition ${
-                    selected ? 'text-white' : 'text-[#939BB4] hover:text-white'
+                  className={`flex-1 min-w-0 text-left px-3 py-1.5 text-sm truncate transition ${
+                    selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {deck.title}
                 </button>
                 <span
                   className={`text-xs tabular-nums shrink-0 mr-2 ${
-                    selected ? 'text-[#939BB4]' : 'text-[#586380]'
+                    selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
                   }`}
                 >
                   {deck.cards.length}
                 </span>
                 <button
                   onClick={() => onDeleteDeck(deck.id)}
-                  className="p-1 rounded text-[#586380] hover:text-red-400 opacity-0 group-hover:opacity-100 transition shrink-0 mr-2"
+                  className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] opacity-0 group-hover:opacity-100 transition shrink-0 mr-1"
                   title="Delete deck"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -113,6 +134,6 @@ export default function Sidebar({
           })}
         </div>
       </div>
-    </aside>
+    </motion.aside>
   );
 }

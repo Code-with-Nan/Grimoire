@@ -29,21 +29,21 @@ export default function CardList({
     <section>
       {/* Title 24px above the list */}
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-sm text-[#939BB4]">
-          Cards <span className="text-[#586380]">({visible.length})</span>
+        <h2 className="text-sm text-[var(--text-secondary)]">
+          Cards <span className="text-[var(--text-tertiary)]">({visible.length})</span>
         </h2>
         {starredCount > 0 && (
           <button
             onClick={() => setStarredOnly((v) => !v)}
             className={`h-8 px-4 rounded-full text-xs transition flex items-center gap-2 ${
               starredOnly
-                ? 'bg-[#1A1D3D] text-white'
-                : 'text-[#586380] hover:text-white hover:bg-[#1A1D3D]'
+                ? 'bg-[var(--surface-active)] text-[var(--text-primary)]'
+                : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
             }`}
           >
             <Star
               className="w-4 h-4"
-              fill={starredOnly ? '#FFCD1F' : 'none'}
+              fill={starredOnly ? 'var(--gold)' : 'none'}
             />
             Starred · {starredCount}
           </button>
@@ -51,11 +51,11 @@ export default function CardList({
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-sm text-[#586380] py-8 text-center">
-          {starredOnly ? 'No starred cards in this deck.' : 'No cards yet. Add some above!'}
+        <p className="text-sm text-[var(--text-tertiary)] py-8 text-center">
+          {starredOnly ? 'No starred cards.' : 'No cards yet.'}
         </p>
       ) : (
-        <div className="divide-y divide-white/[0.08]">
+        <div className="divide-y divide-[var(--border-subtle)]">
           {visible.map((card) => {
             const idx = cards.indexOf(card);
             const active = idx === currentIndex && !starredOnly;
@@ -64,16 +64,16 @@ export default function CardList({
                 key={card.id}
                 onClick={() => onSelectCard(idx)}
                 className={`group relative h-12 px-4 grid grid-cols-[1fr_1fr_40px] items-center gap-4 cursor-pointer transition-colors ${
-                  active ? 'bg-white/[0.04]' : 'hover:bg-white/[0.02]'
+                  active ? 'bg-[var(--surface-active)]' : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 {/* Term — left */}
-                <span className="text-sm text-white truncate">
+                <span className="text-sm text-[var(--text-primary)] truncate">
                   {card.term || '—'}
                 </span>
 
                 {/* Definition — right */}
-                <span className="text-sm text-[#939BB4] truncate">
+                <span className="text-sm text-[var(--text-secondary)] truncate">
                   {card.definition || 'No definition yet'}
                 </span>
 
@@ -84,14 +84,14 @@ export default function CardList({
                 >
                   <button
                     onClick={() => onEditCard(card)}
-                    className="text-[#586380] hover:text-white transition"
+                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
                     title="Edit"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => onDeleteCard(card.id)}
-                    className="text-[#586380] hover:text-red-400 transition"
+                    className="text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] rounded transition"
                     title="Delete"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -102,10 +102,10 @@ export default function CardList({
                 <span onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={() => onToggleStar(card.id)}
-                    className={card.starred ? 'text-[#FFCD1F]' : 'text-[#586380] hover:text-[#FFCD1F] transition'}
+                    className={card.starred ? 'text-[var(--gold)]' : 'text-[var(--star-off)] hover:text-[var(--gold)] transition'}
                     title="Star"
                   >
-                    <Star className="w-4 h-4" fill={card.starred ? '#FFCD1F' : 'none'} />
+                    <Star className="w-4 h-4" fill={card.starred ? 'var(--gold)' : 'none'} />
                   </button>
                 </span>
               </div>

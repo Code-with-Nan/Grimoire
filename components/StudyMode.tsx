@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useCallback } from 'react';
+import { useEffect, useReducer, useCallback, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import {
   X,
@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { Flashcard } from '../data/types';
 import Logo from './Logo';
+import { motion } from 'framer-motion';
+import { gsap } from 'gsap';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -157,7 +159,15 @@ function reducer(state: State, action: Action): State {
 
 // ─── Confetti ────────────────────────────────────────────────────────────────
 
-const CONFETTI_COLORS = ['#FFCD1F', '#4255FF', '#4ADE80', '#F87171', '#9F7AEA'];
+const CONFETTI_COLORS = [
+  'var(--gold)',
+  'var(--parchment)',
+  'var(--lavender)',
+  'var(--sage)',
+  'var(--oxblood)',
+  'var(--aubergine)',
+  'var(--charcoal)',
+];
 
 function Confetti() {
   const pieces = Array.from({ length: 18 }, (_, i) => ({
@@ -186,7 +196,7 @@ function Confetti() {
               opacity: 0,
               animation: `confetti-fall ${p.duration}s linear ${p.delay}s infinite`,
               '--drift': `${p.drift}px`,
-              } as CSSProperties
+            } as CSSProperties
           }
         />
       ))}
@@ -238,7 +248,18 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // ── Results screen ──
+  // ── GSAP ephemeral entrance for the results medallion ──
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (phase === 'results' && resultsRef.current) {
+      gsap.fromTo(
+        resultsRef.current,
+        { scale: 0.6, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.55, ease: 'back.out(1.6)' }
+      );
+    }
+  }, [phase]);
+
   if (phase === 'results') {
     const pct = Math.round((masteredCount / totalCards) * 100);
     const perfect = pct === 100;
@@ -248,158 +269,108 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
       {
         icon: CheckCircle2,
         value: masteredCount,
-        label: 'Know it',
-        color: '#4ADE80',
+        label: 'Remembered',
+        color: '#78947D',
       },
       {
         icon: XCircle,
         value: totalCards - masteredCount,
-        label: 'Still learning',
-        color: '#F87171',
+        label: 'Forgotten',
+        color: '#A52A32',
       },
       {
         icon: BookOpen,
         value: passNumber,
-        label: 'Passes',
-        color: '#FFCD1F',
+        label: 'Attempts',
+        color: '#B9A59B',
       },
     ];
 
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0A092D] text-white">
-        {/* Ambient background */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: perfect
-              ? 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255,205,31,0.10), transparent 60%), radial-gradient(ellipse 70% 60% at 50% 100%, rgba(66,85,255,0.12), transparent 60%)'
-              : 'radial-gradient(ellipse 70% 55% at 50% 30%, rgba(66,85,255,0.12), transparent 60%)',
-          }}
-        />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.3 }}
+        className="fixed inset-0 z-50 overflow-y-auto bg-[#000] text-[#E5DAD3]"
+      >
 
-        {perfect && <Confetti />}
+
 
         {/* Brand mark */}
-        <div className="absolute top-6 left-6 flex items-center gap-2.5 select-none">
-          <Logo size={30} />
-          <span className="logo-font text-xl text-[#939BB4] tracking-wide">Grimoire</span>
+        <div className="absolute top-6 left-6 flex items-center gap-3 select-none">
+          <span className="text-xl text-[#A52A32]">
+            死
+          </span>
         </div>
 
         <button
           onClick={onExit}
-          className="absolute top-6 right-6 p-2 rounded-xl text-[#939BB4] hover:text-white hover:bg-[#2E3856] transition"
+          className="absolute top-6 right-6 p-2 rounded-lg text-[#938780] hover:text-[#E5DAD3] hover:bg-[#211719] transition"
           title="Exit (Esc)"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* ── Content column ── */}
+        {/* Content */}
         <div className="relative min-h-full flex flex-col items-center justify-center px-6 py-16 sm:py-20">
-          {/* Animated trophy medallion */}
-          <div className="relative mb-10">
-            {/* Pulsing halo */}
+
+          {/* Death seal */}
+          <div className="relative mb-2" ref={resultsRef}>
             <div
-              className="absolute inset-[-28px] rounded-full animate-halo-pulse"
-              style={{
-                background: 'radial-gradient(circle, rgba(255,205,31,0.28), transparent 65%)',
-              }}
+              className="absolute inset-[-24px] rounded-full"
             />
-            {/* Medallion disc */}
-            <div
-              className="relative w-28 h-28 rounded-full flex items-center justify-center border border-[#FFCD1F]/30"
-              style={{
-                background:
-                  'linear-gradient(160deg, rgba(255,205,31,0.16), rgba(66,85,255,0.10) 60%, rgba(26,29,61,0.9))',
-              }}
-            >
-              {/* Shine sweep across the cup */}
-              <div className="absolute inset-0 rounded-full overflow-hidden">
-                <div
-                  className="animate-shine-sweep absolute top-0 bottom-0 w-1/3"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)',
-                  }}
-                />
-              </div>
-              <div className="animate-trophy-pop">
-                <Trophy
-                  className="animate-trophy-float w-14 h-14 text-[#FFCD1F]"
-                  style={{ filter: 'drop-shadow(0 0 12px rgba(255,205,31,0.55))' }}
-                />
-              </div>
-              {/* Orbiting sparkles */}
-              <Sparkles
-                className="animate-sparkle absolute -top-1.5 -right-1.5 w-5 h-5 text-[#FFCD1F]"
-                style={{ animationDelay: '0.2s' }}
-              />
-              <Sparkles
-                className="animate-sparkle absolute -bottom-1 -left-2 w-4 h-4 text-[#9F7AEA]"
-                style={{ animationDelay: '0.9s' }}
-              />
-              <Sparkles
-                className="animate-sparkle absolute top-2 -left-3 w-3.5 h-3.5 text-[#4255FF]"
-                style={{ animationDelay: '1.5s' }}
-              />
-            </div>
+
           </div>
 
-          {/* Headline */}
+          {/* Heading */}
           <div className="animate-rise-in flex flex-col items-center mb-10">
-            <h1 className="font-display text-4xl sm:text-5xl text-white mb-3">
-              {perfect ? 'Perfect Recall' : 'Session Complete'}
+            <h1 className="text-4xl sm:text-7xl font-semibold tracking-tight text-[#A52A32] mb-3 logo-font">
+              <span className="text-6xl text-[#A52A32]">
+                {perfect ? '終' : '死'}
+              </span> {perfect ? 'The vessel accepts it' : 'Log terminated. Subject missing.'}            <span className="text-6xl text-[#A52A32]">
+                {perfect ? '終' : '死'}
+              </span>
+
+
             </h1>
-            <p className="flex items-center gap-2 text-sm text-[#939BB4]">
-              <span className="w-8 h-px bg-[#2E3856]" />
-              {deckTitle}
-              <span className="w-8 h-px bg-[#2E3856]" />
+
+            <p className="text-sm text-[#938780] ">
+              &lt;&lt; {deckTitle} &gt;&gt;
             </p>
           </div>
 
-          {/* Score ring */}
+          {/* Score */}
           <div
             className="animate-rise-in relative w-40 h-40 mb-12"
             style={{ animationDelay: '0.15s' }}
           >
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="52" fill="none" stroke="#1A1D3D" strokeWidth="9" />
-              <circle
-                cx="60"
-                cy="60"
-                r="52"
-                fill="none"
-                stroke={perfect ? '#FFCD1F' : '#4255FF'}
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeDasharray={`${CIRC}`}
-                strokeDashoffset={`${CIRC * (1 - pct / 100)}`}
-                className="animate-ring-draw transition-all duration-700"
-                style={{
-                  filter: perfect
-                    ? 'drop-shadow(0 0 8px rgba(255,205,31,0.5))'
-                    : 'drop-shadow(0 0 6px rgba(66,85,255,0.45))',
-                }}
-              />
-            </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-extrabold tabular-nums">{pct}%</span>
-              <span className="mt-1 text-[10px] text-[#939BB4] uppercase tracking-[0.2em]">
-                mastered
+              <span className="text-4xl font-bold tabular-nums">
+                {pct}%
+              </span>
+              <span className="mt-1 text-[10px] text-[#938780] tracking-[0.2em]">
+                ನೆನಪಿಸಿಕೊಂಡ
               </span>
             </div>
           </div>
 
-          {/* Stat tiles */}
-          <div className="grid grid-cols-3 gap-4 sm:gap-5 mb-12 w-full max-w-lg">
+          {/* Statistics */}
+          <div className="grid grid-cols-3 gap-3 sm:gap-5 mb-12 w-full max-w-lg">
             {stats.map((s, i) => (
               <div
                 key={s.label}
-                className="animate-rise-in flex flex-col items-center gap-2 rounded-2xl bg-[#12153A] border border-[#1F2347] px-4 py-5"
+                className="animate-rise-in flex flex-col items-center gap-2 rounded-lg bg-[#151112] border border-[#302123] px-3 py-5"
                 style={{ animationDelay: `${0.3 + i * 0.12}s` }}
               >
-                <s.icon className="w-4 h-4" style={{ color: s.color }} />
-                <span className="text-2xl font-bold tabular-nums">{s.value}</span>
-                <span className="text-[11px] text-[#939BB4]">{s.label}</span>
+
+                <span className="text-2xl font-bold tabular-nums">
+                  {s.value}
+                </span>
+
+                <span className="text-[10px] text-[#938780]">
+                  {s.label}
+                </span>
               </div>
             ))}
           </div>
@@ -411,67 +382,70 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
           >
             <button
               onClick={() => dispatch({ type: 'RESTART' })}
-              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-[#2E3856] hover:bg-[#3B476B] text-sm font-bold transition"
+              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-[#211719] border border-[#382326] hover:bg-[#302023] text-sm font-semibold transition"
             >
               <RotateCcw className="w-4 h-4" />
-              Study again
             </button>
+
             <button
               onClick={onExit}
-              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-[#4255FF] hover:bg-[#3546E0] text-sm font-bold transition hover:shadow-[0_0_24px_rgba(66,85,255,0.4)]"
+              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-[#A52A32] hover:bg-[#BD343D] text-white text-sm font-semibold transition"
             >
-              Back to deck
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
 
-          <p
-            className="animate-rise-in mt-10 text-xs text-[#586380]"
-            style={{ animationDelay: '0.8s' }}
-          >
-            R to study again &nbsp;·&nbsp; Esc to exit
+          {/* Footer */}
+          <p className="mt-4 text-[11px] tracking-widest text-[#71383A]">
+            ಈ ಜ್ಞಾನವನ್ನು ಏನು ಮಾಡುತ್ತಾ?
           </p>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   if (!current) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0A092D] flex flex-col text-white">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      className="fixed inset-0 z-50 bg-[var(--surface-page)] flex flex-col text-[var(--text-primary)]"
+    >
       {/* ── Header bar ── */}
-      <div className="shrink-0 flex items-center justify-between px-6 py-4 bg-[#040505]">
+      <div className="shrink-0 flex items-center justify-between px-6 py-4 bg-[var(--surface-page)]">
         <div className="flex items-center gap-3">
           <button
             onClick={onExit}
-            className="p-2 rounded-lg text-[#939BB4] hover:text-white hover:bg-[#2E3856] transition"
+            className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
             title="Exit study mode (Esc)"
           >
             <X className="w-5 h-5" />
           </button>
           <div>
-            <p className="text-xs text-[#939BB4] font-semibold uppercase tracking-wider">
+            <p className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">
               Study Mode
             </p>
-            <p className="text-sm font-bold text-white leading-tight">{deckTitle}</p>
+            <p className="text-sm font-bold text-[var(--text-primary)] leading-tight">{deckTitle}</p>
           </div>
         </div>
 
         {/* Progress */}
         <div className="flex items-center gap-4">
           <div className="hidden sm:flex flex-col items-end gap-1">
-            <span className="text-xs text-[#939BB4]">
+            <span className="text-xs text-[var(--text-secondary)]">
               {masteredCount} / {totalCards} mastered
             </span>
-            <div className="w-40 h-1.5 bg-[#1A1D3D] rounded-full overflow-hidden">
+            <div className="w-40 h-1.5 bg-[var(--progress-track)] rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#4255FF] transition-all duration-300"
+                className="h-full bg-[var(--gold)] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
-          <span className="text-xs font-bold text-[#586380] bg-[#1A1D3D] px-2.5 py-1 rounded-full">
+          <span className="text-xs font-bold text-[var(--text-tertiary)] bg-[var(--surface-sunken)] px-2.5 py-1 rounded-full">
             Pass {passNumber}
           </span>
         </div>
@@ -480,32 +454,31 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
       {/* ── Card stage ── */}
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
         {/* Remaining badge */}
-        <p className="text-xs text-[#586380]">
+        <p className="text-xs text-[var(--text-tertiary)]">
           {remaining} card{remaining !== 1 ? 's' : ''} remaining this pass
         </p>
 
         {/* The card */}
         <div
           onClick={() => !isFlipped && dispatch({ type: 'FLIP' })}
-          className={`w-full max-w-2xl min-h-72 rounded-3xl flex flex-col justify-between p-10 transition-colors duration-200 select-none
+          className={`w-full max-w-2xl min-h-72 rounded-3xl border border-[var(--border-card)] flex flex-col justify-between p-10 transition-colors duration-200 select-none
             ${isFlipped
-              ? 'bg-[#2E3856] cursor-default'
-              : 'bg-[#1A1D3D] hover:bg-[#20244A] cursor-pointer'
+              ? 'bg-[var(--surface-card-back)] cursor-default'
+              : 'bg-[var(--surface-card)] hover:bg-[var(--surface-hover)] cursor-pointer'
             }`}
         >
           {/* Label */}
-          <span className="text-xs font-bold uppercase tracking-widest text-[#586380]">
+          <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-tertiary)]">
             {isFlipped ? 'Definition' : 'Term'}
           </span>
 
           {/* Content */}
           <div className="flex-1 flex items-center justify-center py-8">
             <p
-              className={`text-center transition-all duration-150 ${
-                isFlipped
-                  ? 'text-xl sm:text-2xl font-normal text-[#D9DDE8] leading-relaxed'
-                  : 'text-2xl sm:text-4xl font-bold text-white'
-              }`}
+              className={`text-center transition-all duration-150 ${isFlipped
+                ? 'text-xl sm:text-2xl font-normal text-[var(--text-primary)] leading-relaxed'
+                : 'text-2xl sm:text-4xl font-bold text-[var(--text-primary)]'
+                }`}
             >
               {isFlipped ? current.card.definition : current.card.term}
             </p>
@@ -513,9 +486,9 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
 
           {/* Flip hint */}
           {!isFlipped && (
-            <div className="flex items-center justify-center gap-1.5 text-xs text-[#586380]">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-[var(--text-tertiary)]">
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Click or press Space to reveal</span>
+              <span>Reveal</span>
             </div>
           )}
         </div>
@@ -525,19 +498,19 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
           <div className="flex gap-4">
             <button
               onClick={() => dispatch({ type: 'STILL_LEARNING' })}
-              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#F87171]/15 hover:bg-[#F87171]/25 text-[#F87171] font-bold text-sm transition"
+              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[var(--oxblood-hover)] hover:bg-[var(--oxblood-strong)] text-[var(--text-primary)] font-bold text-sm transition"
             >
               <XCircle className="w-5 h-5" />
               Still learning
-              <span className="ml-1 text-[10px] text-[#F87171]/60 font-normal">← 2</span>
+              <span className="ml-1 text-[10px] text-[var(--text-secondary)] font-normal">← 2</span>
             </button>
             <button
               onClick={() => dispatch({ type: 'KNOW_IT' })}
-              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#4ADE80]/15 hover:bg-[#4ADE80]/25 text-[#4ADE80] font-bold text-sm transition"
+              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[var(--sage-soft)] hover:bg-[var(--sage-soft)] text-[var(--text-sage)] font-bold text-sm transition"
             >
               <CheckCircle2 className="w-5 h-5" />
               Know it
-              <span className="ml-1 text-[10px] text-[#4ADE80]/60 font-normal">→ 1</span>
+              <span className="ml-1 text-[10px] text-[var(--text-sage)] font-normal">→ 1</span>
             </button>
           </div>
         ) : (
@@ -545,11 +518,11 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
         )}
 
         {/* Keyboard hint */}
-        <div className="flex items-center gap-1.5 text-[11px] text-[#586380]">
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
           <Keyboard className="w-3.5 h-3.5" />
-          <span>Space / Enter = flip &nbsp;·&nbsp; 1 / → = Know it &nbsp;·&nbsp; 2 / ← = Still learning &nbsp;·&nbsp; Esc = exit</span>
+          <span>Space flip &nbsp;·&nbsp; 1 known &nbsp;·&nbsp; 2 learning &nbsp;·&nbsp; Esc exit</span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Plus } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Flashcard } from '../data/types';
 
 interface AddCardModalProps {
@@ -16,7 +17,7 @@ interface DraftCard {
 }
 
 const INPUT_BASE =
-  'w-full px-4 rounded-xl bg-white/[0.04] border border-white/[0.08] text-base text-white placeholder-white/40 outline-none transition focus:border-[#4255FF]/60 focus:shadow-[0_0_0_3px_rgba(66,85,255,0.15)]';
+  'w-full px-4 rounded-xl bg-[var(--surface-input)] border border-[var(--border-subtle)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] outline-none transition focus:border-[var(--gold)] focus:shadow-[var(--focus-ring)]';
 
 /** Definition textarea: starts at 48px and auto-grows with content */
 function AutoTextarea({
@@ -93,29 +94,38 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
   const multi = cards.length > 1;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[6px] flex items-end sm:items-center sm:justify-center p-4 sm:p-8 pb-0 sm:pb-8"
+    <motion.div
+      key="addCard"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-[6px] flex items-end sm:items-center sm:justify-center p-4 sm:p-8 pb-0 sm:pb-8"
       role="dialog"
       aria-modal="true"
       aria-label="Add cards"
       onClick={onClose}
     >
-      <div
-        className="modal-enter w-full sm:max-w-[560px] bg-[#1A1D3D] border border-white/[0.08] rounded-t-[20px] sm:rounded-[20px] shadow-[0_24px_64px_rgba(0,0,0,0.5)] p-8 max-h-[92vh] sm:max-h-[90vh] flex flex-col"
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 8 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="w-full sm:max-w-[560px] bg-[var(--surface-modal)] border border-[var(--border-hairline)] rounded-t-[20px] sm:rounded-[20px] shadow-[var(--shadow-modal)] p-8 max-h-[92vh] sm:max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-4">
-          <h2 className="text-[20px] font-semibold text-white">New cards</h2>
+          <h2 className="text-[20px] font-semibold text-[var(--text-primary)]">New cards</h2>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.06] transition shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="mt-1 text-sm text-white/60">in &ldquo;{deckTitle}&rdquo;</p>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">in &ldquo;{deckTitle}&rdquo;</p>
 
         {/* Form */}
         <form
@@ -131,7 +141,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                   {multi && (
                     <span
                       aria-hidden
-                      className="w-6 shrink-0 pt-6 text-xs text-white/40 text-center tabular-nums"
+                      className="w-6 shrink-0 pt-6 text-xs text-[var(--text-tertiary)] text-center tabular-nums"
                     >
                       {idx + 1}
                     </span>
@@ -142,7 +152,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                     <div>
                       <label
                         htmlFor={`card-term-${idx}`}
-                        className="block text-xs text-white/60 mb-2"
+                        className="block text-xs text-[var(--text-secondary)] mb-2"
                       >
                         Term
                       </label>
@@ -158,7 +168,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                     <div>
                       <label
                         htmlFor={`card-def-${idx}`}
-                        className="block text-xs text-white/60 mb-2"
+                        className="block text-xs text-[var(--text-secondary)] mb-2"
                       >
                         Definition
                       </label>
@@ -178,7 +188,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                       type="button"
                       onClick={() => removeRow(idx)}
                       aria-label={`Remove card ${idx + 1}`}
-                      className="absolute right-0 top-0 sm:static shrink-0 w-4 h-4 sm:mt-6 rounded-md text-white/40 hover:text-white transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="absolute right-0 top-0 sm:static shrink-0 w-4 h-4 sm:mt-6 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -191,37 +201,37 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
             <button
               type="button"
               onClick={addRow}
-              className="w-full h-11 mt-4 rounded-xl border border-dashed border-white/[0.12] text-sm text-white/60 hover:text-white/90 hover:border-white/25 transition flex items-center justify-center gap-2"
+              className="w-full h-11 mt-4 rounded-xl border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-modal)] transition flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              Add another card
+              Add card
             </button>
           </div>
 
           {/* Footer */}
-          <div className="mt-8 pt-6 border-t border-white/[0.06] flex items-center justify-between gap-4">
-            <span className="text-sm text-white/60">
+          <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] flex items-center justify-between gap-4">
+            <span className="text-sm text-[var(--text-sage)]">
               {validCount} of {cards.length} ready
             </span>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="h-10 px-4 rounded-xl text-sm text-white/60 hover:text-white hover:bg-white/[0.06] transition"
+                className="h-10 px-4 rounded-xl text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={validCount === 0}
-                className="h-10 min-w-[120px] px-4 rounded-xl bg-[#4255FF] hover:bg-[#3546E0] text-sm font-semibold text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-10 min-w-[120px] px-4 rounded-xl bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-sm font-semibold text-[var(--text-on-gold)] transition disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Add {validCount || ''} card{validCount !== 1 ? 's' : ''}
               </button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

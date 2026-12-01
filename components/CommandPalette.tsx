@@ -15,6 +15,7 @@ import {
   BookText,
 } from 'lucide-react';
 import { FlashcardDeck } from '../data/types';
+import { motion } from 'framer-motion';
 
 export interface PaletteAction {
   id: string;
@@ -143,17 +144,26 @@ export default function CommandPalette({
   let lastKind = '';
 
   return (
-    <div
-      className="fixed inset-0 z-[60] bg-black/60 flex items-start justify-center pt-[12vh] px-4"
+    <motion.div
+      key="commandPalette"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="fixed inset-0 z-[60] bg-[var(--backdrop)] flex items-start justify-center pt-[12vh] px-4"
       onClick={onClose}
     >
-      <div
-        className="w-full max-w-xl bg-[#1A1D3D] rounded-3xl overflow-hidden"
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 8 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="w-full max-w-xl bg-[var(--surface-modal)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Input */}
         <div className="relative">
-          <Search className="w-4 h-4 text-[#586380] absolute left-5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-5 top-1/2 -translate-y-1/2" />
           <input
             ref={inputRef}
             value={query}
@@ -162,10 +172,10 @@ export default function CommandPalette({
               setCursor(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search decks, cards, or type a command…"
+            placeholder="Search…"
             className="control-flat w-full text-sm rounded-none py-4 pl-12 pr-14"
           />
-          <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#586380] uppercase">
+          <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--text-tertiary)] uppercase">
             Esc
           </span>
         </div>
@@ -173,7 +183,7 @@ export default function CommandPalette({
         {/* Results */}
         <div ref={listRef} className="max-h-[46vh] overflow-y-auto p-2">
           {rows.length === 0 && (
-            <p className="text-sm text-[#586380] text-center py-10">No matches.</p>
+            <p className="text-sm text-[var(--text-tertiary)] text-center py-10">No matches.</p>
           )}
           {rows.map((row, i) => {
             const showHeader = row.kind !== lastKind;
@@ -194,7 +204,7 @@ export default function CommandPalette({
             return (
               <div key={`${row.kind}-${i}`}>
                 {showHeader && (
-                  <p className="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-[#586380]">
+                  <p className="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-[var(--text-tertiary)]">
                     {row.kind === 'action' ? 'Commands' : row.kind === 'deck' ? 'Decks' : 'Cards'}
                   </p>
                 )}
@@ -203,12 +213,12 @@ export default function CommandPalette({
                   onMouseEnter={() => setCursor(i)}
                   onClick={() => activate(row)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition ${
-                    active ? 'bg-[#4255FF]' : 'hover:bg-[#2E3856]'
+                    active ? 'bg-[var(--gold-select)]' : 'hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <span
                     className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                      active ? 'bg-white/15 text-white' : 'bg-[#2E3856] text-[#939BB4]'
+                      active ? 'bg-[var(--gold-ring)] text-[var(--text-primary)]' : 'bg-[var(--surface-sunken)] text-[var(--text-secondary)]'
                     }`}
                   >
                     {row.kind === 'action'
@@ -218,16 +228,16 @@ export default function CommandPalette({
                         : <BookText className="w-4 h-4" />}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm font-semibold truncate ${active ? 'text-white' : 'text-[#D9DDE8]'}`}>
+                    <span className={`block text-sm font-semibold truncate ${active ? 'text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}`}>
                       {label}
                     </span>
                     {sub && (
-                      <span className={`block text-xs truncate ${active ? 'text-white/70' : 'text-[#586380]'}`}>
+                      <span className={`block text-xs truncate ${active ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'}`}>
                         {sub}
                       </span>
                     )}
                   </span>
-                  {active && <CornerDownLeft className="w-3.5 h-3.5 text-white/70 shrink-0" />}
+                  {active && <CornerDownLeft className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0" />}
                 </button>
               </div>
             );
@@ -235,7 +245,7 @@ export default function CommandPalette({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center gap-4 px-5 py-3 bg-[#0A092D] text-[10px] font-semibold text-[#586380]">
+        <div className="flex items-center gap-4 px-5 py-3 bg-[var(--surface-sunken)] text-[10px] font-semibold text-[var(--text-tertiary)]">
           <span className="flex items-center gap-1">
             <ArrowUp className="w-3 h-3" />
             <ArrowDown className="w-3 h-3" />
@@ -247,7 +257,7 @@ export default function CommandPalette({
           </span>
           <span className="ml-auto">Ctrl + K</span>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, ChevronsRight } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ActiveNav, Flashcard, FlashcardDeck } from '../data/types';
 import { useDecks } from '../hooks/useDecks';
 import TopBar from '../components/TopBar';
@@ -14,11 +15,14 @@ import AddCardModal from '../components/AddCardModal';
 import EditCardModal from '../components/EditCardModal';
 import StudyMode from '../components/StudyMode';
 import CommandPalette, { PaletteAction } from '../components/CommandPalette';
+import EerieAmbience from '../components/EerieAmbience';
 
 type Modal =
   | { kind: 'createDeck' }
   | { kind: 'addCard'; deckId: string; deckTitle: string }
   | { kind: 'editCard'; deckId: string; card: Flashcard };
+
+const SIDEBAR_LS_KEY = 'grimoire:sidebarOpen';
 
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: '←  →', label: 'Browse cards' },
@@ -41,8 +45,26 @@ export default function GrimoireApp() {
     toggleStar,
   } = useDecks();
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const v = localStorage.getItem(SIDEBAR_LS_KEY);
+      if (v !== null) return v === '1';
+    } catch {
+      // ignore
+    }
+    return true;
+  });
   const [activeNav, setActiveNav] = useState<ActiveNav>('flashcards');
+
+  // Persist sidebar collapsed/expanded across visits
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_LS_KEY, sidebarOpen ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [sidebarOpen]);
   const [selectedDeckId, setSelectedDeckId] = useState<string>('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -181,6 +203,8 @@ export default function GrimoireApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, [modal, studyDeckId, paletteOpen, activeDeck, activeNav, handleNext, handlePrev]);
 
+  const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), []);
+
   const openCreateDeck = useCallback(() => setModal({ kind: 'createDeck' }), []);
 
   const paletteActions = useMemo<PaletteAction[]>(() => [
@@ -211,41 +235,55 @@ export default function GrimoireApp() {
   if (!hydrated) return null;
 
   return (
-    <div className="h-screen flex flex-col bg-[#0A092D] text-white font-sans overflow-hidden">
+    <div className="h-screen flex flex-col bg-[var(--surface-page)] text-[var(--text-primary)] overflow-hidden">
       <TopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onBrandClick={() => setActiveNav('home')}
         onCreateDeck={openCreateDeck}
         onOpenPalette={() => setPaletteOpen(true)}
       />
 
       <div className="flex flex-1 overflow-hidden">
-        {sidebarOpen && (
-          <Sidebar
-            activeNav={activeNav}
-            onNavChange={setActiveNav}
-            decks={decks}
-            selectedDeckId={resolvedDeckId}
-            onSelectDeck={handleSelectDeck}
-            onDeleteDeck={handleDeleteDeck}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          {sidebarOpen ? (
+            <Sidebar
+              key="sidebar"
+              activeNav={activeNav}
+              onNavChange={setActiveNav}
+              decks={decks}
+              selectedDeckId={resolvedDeckId}
+              onSelectDeck={handleSelectDeck}
+              onDeleteDeck={handleDeleteDeck}
+              onToggleSidebar={toggleSidebar}
+            />
+          ) : (
+            <motion.button
+              key="reopen"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={toggleSidebar}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="shrink-0 w-10 my-8 self-start p-1 rounded-md bg-[var(--surface-sidebar)] border-r border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
+            >
+              <ChevronsRight className="w-4 h-4" />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[720px] mx-auto pt-12 px-4 sm:px-8 pb-12">
+          <div className="max-w-[880px] mx-auto pt-16 px-6 sm:px-12 pb-16">
             {activeNav === 'flashcards' && activeDeck ? (
-              <div className="space-y-8">
+              <div className="space-y-12">
                 {/* Header — 32px above next section */}
-                <header className="flex items-center justify-between gap-4">
+                <header className="flex items-center justify-between gap-6">
                   <div className="min-w-0">
-                    <h1 className="text-[28px] font-semibold text-white leading-tight truncate">
+                    <h1 className="gothic text-[30px] text-[var(--text-primary)] leading-tight truncate">
                       {activeDeck.title}
                     </h1>
-                    <p className="text-xs text-[#586380] mt-2">
-                      {activeDeck.category} · {activeDeck.cards.length} cards
-                    </p>
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
                     <button
@@ -256,15 +294,15 @@ export default function GrimoireApp() {
                           deckTitle: activeDeck.title,
                         })
                       }
-                      className="h-10 px-4 text-sm text-[#939BB4] hover:text-white hover:bg-[#1A1D3D] rounded-full transition"
+                      className="h-10 px-4 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-full transition"
                     >
-                      Add Cards
+                      Add
                     </button>
                     {activeDeck.cards.length > 0 && (
                       <button
                         onClick={() => setStudyDeckId(activeDeck.id)}
                         disabled={activeDeck.cards.length === 0}
-                        className="h-10 px-6 rounded-full bg-[#4255FF] hover:bg-[#3546E0] text-sm font-semibold transition disabled:opacity-40"
+                        className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-[var(--text-on-gold)] text-sm font-semibold transition disabled:opacity-40"
                       >
                         Study
                       </button>
@@ -285,8 +323,8 @@ export default function GrimoireApp() {
                     onToggleStar={(id) => toggleStar(activeDeck.id, id)}
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 rounded-2xl bg-[#1A1D3D]">
-                    <p className="text-sm text-[#939BB4]">This deck has no cards yet.</p>
+                  <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 rounded-2xl bg-[var(--surface-sunken)]">
+                    <p className="text-sm text-[var(--text-secondary)]">No cards yet.</p>
                     <button
                       onClick={() =>
                         setModal({
@@ -295,9 +333,9 @@ export default function GrimoireApp() {
                           deckTitle: activeDeck.title,
                         })
                       }
-                      className="h-10 px-6 rounded-full bg-[#4255FF] hover:bg-[#3546E0] text-sm font-semibold transition"
+                      className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-[var(--text-on-gold)] text-sm font-semibold transition"
                     >
-                      Add First Card
+                      Add card
                     </button>
                   </div>
                 )}
@@ -323,18 +361,18 @@ export default function GrimoireApp() {
                     aria-label="Keyboard shortcuts"
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
                       helpOpen
-                        ? 'bg-[#1A1D3D] text-white'
-                        : 'bg-[#1A1D3D] text-[#939BB4] hover:text-white'
+                        ? 'bg-[var(--surface-sunken)] text-[var(--text-primary)]'
+                        : 'bg-[var(--surface-sunken)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <HelpCircle className="w-4 h-4" />
                   </button>
 
                   {helpOpen && (
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#586380]">
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--text-tertiary)]">
                       {SHORTCUTS.map((s) => (
                         <div key={s.keys} className="flex items-center gap-2">
-                          <kbd className="px-2 py-1 rounded bg-[#1A1D3D] text-[#D9DDE8] whitespace-nowrap">
+                          <kbd className="px-2 py-1 rounded bg-[var(--surface-sunken)] text-[var(--text-primary)] whitespace-nowrap">
                             {s.keys}
                           </kbd>
                           <span>{s.label}</span>
@@ -343,19 +381,19 @@ export default function GrimoireApp() {
                     </div>
                   )}
 
-                  <span className="text-xs text-[#586380]">
+                  <span className="text-xs text-[var(--text-tertiary)]">
                     {activeDeck.lastStudied === 'Just now' ? 'Studied just now' : `Last studied ${activeDeck.lastStudied}`}
                   </span>
                 </footer>
               </div>
             ) : activeNav === 'flashcards' && !activeDeck ? (
               <div className="flex flex-col items-center justify-center py-24 text-center space-y-6">
-                <p className="text-sm text-[#939BB4]">You have no decks yet.</p>
+                <p className="text-sm text-[var(--text-secondary)]">No decks yet.</p>
                 <button
                   onClick={openCreateDeck}
-                  className="h-10 px-6 rounded-full bg-[#4255FF] hover:bg-[#3546E0] text-sm font-semibold transition"
+                  className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-[var(--text-on-gold)] text-sm font-semibold transition"
                 >
-                  Create Your First Deck
+                  Create deck
                 </button>
               </div>
             ) : (
@@ -371,53 +409,63 @@ export default function GrimoireApp() {
       </div>
 
       {/* Modals */}
-      {modal?.kind === 'createDeck' && (
-        <CreateDeckModal
-          onClose={() => setModal(null)}
-          onCreateDeck={handleCreateDeck}
-        />
-      )}
-      {modal?.kind === 'addCard' && (
-        <AddCardModal
-          deckTitle={modal.deckTitle}
-          onClose={() => setModal(null)}
-          onAdd={handleAddCards}
-        />
-      )}
-      {modal?.kind === 'editCard' && (
-        <EditCardModal
-          card={modal.card}
-          onClose={() => setModal(null)}
-          onSave={handleEditCard}
-        />
-      )}
+      <AnimatePresence>
+        {modal?.kind === 'createDeck' && (
+          <CreateDeckModal
+            onClose={() => setModal(null)}
+            onCreateDeck={handleCreateDeck}
+          />
+        )}
+        {modal?.kind === 'addCard' && (
+          <AddCardModal
+            deckTitle={modal.deckTitle}
+            onClose={() => setModal(null)}
+            onAdd={handleAddCards}
+          />
+        )}
+        {modal?.kind === 'editCard' && (
+          <EditCardModal
+            card={modal.card}
+            onClose={() => setModal(null)}
+            onSave={handleEditCard}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Command Palette — mounted fresh each open */}
-      {paletteOpen && (
-        <CommandPalette
-          onClose={() => setPaletteOpen(false)}
-          decks={decks}
-          actions={paletteActions}
-          onSelectDeck={handleSelectDeck}
-          onSelectCard={handlePaletteCard}
-        />
-      )}
+      <AnimatePresence>
+        {paletteOpen && (
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            decks={decks}
+            actions={paletteActions}
+            onSelectDeck={handleSelectDeck}
+            onSelectCard={handlePaletteCard}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Eerie synthesized ambience + mute */}
+      <EerieAmbience />
 
       {/* Study Mode — fullscreen overlay */}
-      {studyDeckId && (() => {
-        const deck = decks.find((d) => d.id === studyDeckId);
-        if (!deck || deck.cards.length === 0) {
-          setStudyDeckId(null);
-          return null;
-        }
-        return (
-          <StudyMode
-            deckTitle={deck.title}
-            cards={deck.cards}
-            onExit={() => setStudyDeckId(null)}
-          />
-        );
-      })()}
+      <AnimatePresence>
+        {studyDeckId && (() => {
+          const deck = decks.find((d) => d.id === studyDeckId);
+          if (!deck || deck.cards.length === 0) {
+            setStudyDeckId(null);
+            return null;
+          }
+          return (
+            <StudyMode
+              key={studyDeckId}
+              deckTitle={deck.title}
+              cards={deck.cards}
+              onExit={() => setStudyDeckId(null)}
+            />
+          );
+        })()}
+      </AnimatePresence>
     </div>
   );
 }
