@@ -32,7 +32,10 @@ export default function DeckGrid({ activeNav, decks, onSelectDeck, onDeleteDeck 
             <div
               key={deck.id}
               onClick={() => onSelectDeck(deck.id)}
-              className="bg-[var(--surface-row)] hover:bg-[var(--surface-hover)] rounded-2xl p-6 cursor-pointer transition flex flex-col justify-between gap-6 group"
+              className="rounded-2xl p-6 cursor-pointer transition flex flex-col justify-between gap-6 group"
+              style={{ background: 'var(--gradient-deck)' }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--gradient-deck-hover)'; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--gradient-deck)'; }}
             >
               <div>
                 <div className="flex items-center justify-between mb-2">

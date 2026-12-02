@@ -56,7 +56,8 @@ export default function Sidebar({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -16 }}
       transition={{ duration: 0.22, ease: 'easeOut' }}
-      className="w-[248px] shrink-0 px-4 py-8 bg-[var(--surface-sidebar)] border-r border-[var(--border-hairline)] overflow-y-auto"
+      className="w-[248px] shrink-0 px-4 py-8 border-r border-[var(--border-hairline)] overflow-y-auto"
+      style={{ background: 'var(--gradient-sidebar)' }}
     >
       {/* Collapse */}
       <div className="flex items-center justify-end px-3 mb-6">

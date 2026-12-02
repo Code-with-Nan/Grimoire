@@ -43,7 +43,8 @@ export default function FlashcardStage({
       {/* The card */}
       <div
         onClick={handleFlip}
-        className={`relative w-full aspect-[3/2] min-h-[280px] rounded-2xl border border-[var(--border-card)] p-12 flex items-center justify-center cursor-pointer transition-colors select-none ${isFlipped ? 'bg-[var(--surface-card-back)]' : 'bg-[var(--surface-card)] hover:bg-[var(--surface-hover)]'}`}
+        className={`relative w-full aspect-[3/2] min-h-[280px] rounded-2xl border border-[var(--border-card)] p-12 flex items-center justify-center cursor-pointer transition-colors select-none ${isFlipped ? '' : 'hover:brightness-110'}`}
+        style={{ background: isFlipped ? 'var(--gradient-card-back)' : 'var(--gradient-card-front)' }}
       >
         {/* Corner icons — 16px, 16px from corners, quiet until hover */}
         <button

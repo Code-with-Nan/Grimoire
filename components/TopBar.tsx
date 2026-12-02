@@ -61,7 +61,8 @@ export default function TopBar({
       <div className="flex items-center gap-2">
         <button
           onClick={onCreateDeck}
-          className="h-10 px-4 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-dim)] flex items-center gap-2 text-sm font-semibold text-[var(--text-on-gold)] transition"
+          className="h-10 px-4 rounded-full flex items-center gap-2 text-sm font-semibold text-[var(--text-on-gold)] transition hover:brightness-110"
+          style={{ background: 'var(--gradient-gold)' }}
           title="Create new flashcard deck"
         >
           <Plus className="w-4 h-4" />

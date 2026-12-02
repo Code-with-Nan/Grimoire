@@ -89,7 +89,68 @@
   /* ── 8. Sage — known / success (small text or dots) ────────────────────── */
   --sage-soft:       color-mix(in srgb, var(--sage) 15%, transparent);
 
-  /* ── 9. Selection highlight ────────────────────────────────────────────── */
+  /* ── 9. Gradients — multi-stop, all palette-derived ────────────────────── */
+  /* Gold vein: deep gold → bright gold → dim gold  (progress bar fill, CTA bg) */
+  --gradient-gold:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--gold) 60%, var(--obsidian)) 0%,
+      var(--gold) 45%,
+      color-mix(in srgb, var(--gold) 75%, var(--parchment)) 100%);
+
+  /* Aubergine-to-charcoal fog (deck card bg) */
+  --gradient-deck:
+    linear-gradient(145deg,
+      color-mix(in srgb, var(--aubergine) 55%, var(--obsidian)) 0%,
+      color-mix(in srgb, var(--charcoal)  30%, var(--obsidian)) 60%,
+      color-mix(in srgb, var(--aubergine) 20%, var(--obsidian)) 100%);
+
+  /* Deck hover — slightly lifted aubergine-charcoal */
+  --gradient-deck-hover:
+    linear-gradient(145deg,
+      color-mix(in srgb, var(--aubergine) 70%, var(--charcoal))  0%,
+      color-mix(in srgb, var(--charcoal)  55%, var(--obsidian)) 55%,
+      color-mix(in srgb, var(--lavender)  18%, var(--aubergine)) 100%);
+
+  /* Card front — cool aubergine-obsidian mist */
+  --gradient-card-front:
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--aubergine) 45%, var(--obsidian)) 0%,
+      color-mix(in srgb, var(--obsidian)  85%, var(--aubergine)) 50%,
+      color-mix(in srgb, var(--charcoal)  20%, var(--obsidian)) 100%);
+
+  /* Card back — warmer, bruised aubergine-lavender tint */
+  --gradient-card-back:
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--aubergine) 65%, var(--obsidian))  0%,
+      color-mix(in srgb, var(--lavender)  20%, var(--aubergine)) 50%,
+      color-mix(in srgb, var(--aubergine) 40%, var(--charcoal))  100%);
+
+  /* Sidebar accent strip — obsidian + aubergine whisper */
+  --gradient-sidebar:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--aubergine) 12%, var(--obsidian)) 0%,
+      var(--obsidian) 60%,
+      color-mix(in srgb, var(--charcoal) 10%, var(--obsidian)) 100%);
+
+  /* Results bg — near-black with oxblood deep fade */
+  --gradient-results:
+    radial-gradient(ellipse 80% 60% at 20% 30%,
+      color-mix(in srgb, var(--oxblood) 20%, var(--obsidian)) 0%,
+      var(--obsidian) 65%);
+
+  /* Oxblood danger — oxblood to deeper oxblood (destructive btn hover) */
+  --gradient-oxblood:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--oxblood) 90%, var(--aubergine)) 0%,
+      color-mix(in srgb, var(--oxblood) 60%, var(--obsidian))  100%);
+
+  /* Sage success — sage to muted sage-lavender */
+  --gradient-sage:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--sage) 55%, var(--obsidian))    0%,
+      color-mix(in srgb, var(--sage) 30%, var(--lavender))    100%);
+
+  /* Selection highlight ─────────────────────────────────────────────────── */
   --selection:       var(--gold-select); /* gold at 25% */
 
   /* ── 10. Scrollbar ─────────────────────────────────────────────────────── */
@@ -329,4 +390,170 @@ body {
   .animate-eerie-vanish,
   .animate-eerie-drift,
   .animate-eerie-gradient { animation: none; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCAR SYSTEM — glitch / blur / aberration effects
+   All palette-only. Controlled by JS via CSS custom properties and classes.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Scanline overlay ─────────────────────────────────────────────────────── */
+.scar-scanlines {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    color-mix(in srgb, var(--obsidian) 18%, transparent) 3px,
+    color-mix(in srgb, var(--obsidian) 18%, transparent) 4px
+  );
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+}
+
+/* ── RGB split (chromatic aberration) ────────────────────────────────────── */
+/* Two fixed divs rendered by ScarLayer; JS toggles .scar-active             */
+.scar-rgb-red,
+.scar-rgb-blue {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 8999;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.04s, transform 0.04s;
+  will-change: transform, opacity;
+}
+.scar-rgb-red {
+  background: color-mix(in srgb, var(--oxblood) 70%, transparent);
+}
+.scar-rgb-blue {
+  background: color-mix(in srgb, var(--lavender) 60%, transparent);
+}
+.scar-rgb-red.scar-active {
+  opacity: 0.45;
+  transform: translate(calc(-1 * var(--scar-shift, 4px)), 0);
+}
+.scar-rgb-blue.scar-active {
+  opacity: 0.35;
+  transform: translate(var(--scar-shift, 4px), 0);
+}
+
+/* ── Horizontal tear / jitter ─────────────────────────────────────────────── */
+@keyframes scar-jitter {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0);      opacity: 0; }
+  5%   { clip-path: inset(18% 0 70% 0); transform: translateX(-6px);  opacity: 1; }
+  10%  { clip-path: inset(45% 0 40% 0); transform: translateX(4px);   opacity: 1; }
+  15%  { clip-path: inset(72% 0 10% 0); transform: translateX(-3px);  opacity: 1; }
+  20%  { clip-path: inset(0 0 100% 0);  transform: translateX(0);     opacity: 0; }
+  100% { clip-path: inset(0 0 100% 0);  transform: translateX(0);     opacity: 0; }
+}
+
+/* The tear layer sits on top; JS clones current viewport via canvas */
+.scar-tear {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 8998;
+  opacity: 0;
+  mix-blend-mode: difference;
+  background: color-mix(in srgb, var(--aubergine) 55%, var(--obsidian));
+}
+.scar-tear.scar-tearing {
+  animation: scar-jitter 0.22s steps(1, end) forwards;
+}
+
+/* ── Vignette pulse (edge darkening that breathes) ───────────────────────── */
+@keyframes scar-vignette-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%       { opacity: 0.90; }
+}
+.scar-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 8997;
+  background: radial-gradient(
+    ellipse 100% 100% at 50% 50%,
+    transparent 55%,
+    color-mix(in srgb, var(--obsidian) 85%, transparent) 100%
+  );
+  animation: scar-vignette-pulse 7s ease-in-out infinite;
+}
+
+/* ── Blur pulse — entire page blurs briefly ──────────────────────────────── */
+@keyframes scar-blur-in-out {
+  0%   { filter: blur(0px);    opacity: 1; }
+  12%  { filter: blur(6px);    opacity: 0.88; }
+  40%  { filter: blur(2.5px);  opacity: 0.92; }
+  70%  { filter: blur(5px);    opacity: 0.86; }
+  100% { filter: blur(0px);    opacity: 1; }
+}
+.scar-blur-pulse {
+  animation: scar-blur-in-out 0.38s ease-in-out forwards;
+}
+
+/* ── Flicker — fast opacity stutter ──────────────────────────────────────── */
+@keyframes scar-flicker {
+  0%   { opacity: 1;    }
+  7%   { opacity: 0.6;  }
+  14%  { opacity: 1;    }
+  21%  { opacity: 0.75; }
+  28%  { opacity: 1;    }
+  35%  { opacity: 0.5;  }
+  42%  { opacity: 1;    }
+  100% { opacity: 1;    }
+}
+.scar-flicker {
+  animation: scar-flicker 0.28s steps(1, end) forwards;
+}
+
+/* ── Oxblood bleed — full-screen crimson flash ───────────────────────────── */
+@keyframes scar-bleed {
+  0%   { opacity: 0;    }
+  8%   { opacity: 0.18; }
+  18%  { opacity: 0.08; }
+  30%  { opacity: 0.14; }
+  100% { opacity: 0;    }
+}
+.scar-bleed {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 8996;
+  background: radial-gradient(
+    ellipse 70% 55% at 30% 40%,
+    color-mix(in srgb, var(--oxblood) 80%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+}
+.scar-bleed.scar-bleeding {
+  animation: scar-bleed 0.55s ease-out forwards;
+}
+
+/* ── Noise overlay (static grain) ────────────────────────────────────────── */
+/* rendered via canvas in ScarLayer; this class just positions the canvas */
+.scar-noise-canvas {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 8995;
+  opacity: 0.045;
+  mix-blend-mode: screen;
+}
+
+/* ── Reduced-motion: strip everything ───────────────────────────────────────*/
+@media (prefers-reduced-motion: reduce) {
+  .scar-scanlines,
+  .scar-vignette,
+  .scar-noise-canvas,
+  .scar-tear,
+  .scar-bleed { display: none; }
+  .scar-blur-pulse,
+  .scar-flicker { animation: none !important; }
 }

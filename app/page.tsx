@@ -17,6 +17,7 @@ import StudyMode from '../components/StudyMode';
 import CommandPalette, { PaletteAction } from '../components/CommandPalette';
 import EerieAmbience from '../components/EerieAmbience';
 import GrimoireLoader from '../components/GrimoireLoader';
+import ScarLayer from '../components/ScarLayer';
 
 type Modal =
   | { kind: 'createDeck' }
@@ -271,7 +272,8 @@ export default function GrimoireApp() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[var(--surface-page)] text-[var(--text-primary)] overflow-hidden">
+    <div id="scar-wrapper" className="h-screen flex flex-col bg-[var(--surface-page)] text-[var(--text-primary)] overflow-hidden">
+      <ScarLayer />
       <TopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}

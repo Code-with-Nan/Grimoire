@@ -234,7 +234,8 @@ if (phase === 'results') {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className="fixed inset-0 z-50 bg-black text-[#E5DED5] overflow-hidden"
+      className="fixed inset-0 z-50 text-[#E5DED5] overflow-hidden"
+      style={{ background: 'var(--gradient-results)' }}
     >
       <button
         onClick={onExit}
@@ -353,8 +354,8 @@ if (phase === 'results') {
             </span>
             <div className="w-40 h-1.5 bg-[var(--progress-track)] rounded-full overflow-hidden">
               <div
-                className="h-full bg-[var(--gold)] transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
+                className="h-full transition-all duration-300"
+                style={{ width: `${progressPct}%`, background: 'var(--gradient-gold)' }}
               />
             </div>
           </div>
@@ -374,11 +375,12 @@ if (phase === 'results') {
         {/* The card */}
         <div
           onClick={() => !isFlipped && dispatch({ type: 'FLIP' })}
-          className={`w-full max-w-2xl min-h-72 rounded-3xl border border-[var(--border-card)] flex flex-col justify-between p-10 transition-colors duration-200 select-none
+        className={`w-full max-w-2xl min-h-72 rounded-3xl border border-[var(--border-card)] flex flex-col justify-between p-10 transition-all duration-200 select-none
             ${isFlipped
-              ? 'bg-[var(--surface-card-back)] cursor-default'
-              : 'bg-[var(--surface-card)] hover:bg-[var(--surface-hover)] cursor-pointer'
+              ? 'cursor-default'
+              : 'hover:brightness-110 cursor-pointer'
             }`}
+          style={{ background: isFlipped ? 'var(--gradient-card-back)' : 'var(--gradient-card-front)' }}
         >
           {/* Label */}
           <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-tertiary)]">
@@ -411,7 +413,8 @@ if (phase === 'results') {
           <div className="flex gap-4">
             <button
               onClick={() => dispatch({ type: 'STILL_LEARNING' })}
-              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[var(--oxblood-hover)] hover:bg-[var(--oxblood-strong)] text-[var(--text-primary)] font-bold text-sm transition"
+              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-[var(--text-primary)] font-bold text-sm transition hover:brightness-110"
+              style={{ background: 'var(--gradient-oxblood)' }}
             >
               <XCircle className="w-5 h-5" />
               Still learning
@@ -419,7 +422,8 @@ if (phase === 'results') {
             </button>
             <button
               onClick={() => dispatch({ type: 'KNOW_IT' })}
-              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[var(--sage-soft)] hover:bg-[var(--sage-soft)] text-[var(--text-sage)] font-bold text-sm transition"
+              className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-[var(--text-sage)] font-bold text-sm transition hover:brightness-110"
+              style={{ background: 'var(--gradient-sage)' }}
             >
               <CheckCircle2 className="w-5 h-5" />
               Know it
