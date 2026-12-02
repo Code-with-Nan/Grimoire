@@ -1,7 +1,7 @@
 "use client";
 
-import { Search, Plus, Command } from 'lucide-react';
-import Logo from './Logo';
+import { Search, Plus} from 'lucide-react';
+
 
 interface TopBarProps {
   searchQuery: string;

@@ -95,7 +95,7 @@ export default function Sidebar({
       {/* Deck list */}
       <div className="mt-8 pt-4 border-t border-[var(--border-hairline)]">
         <p className="px-3 mb-2 text-[11px] uppercase tracking-widest text-[var(--text-tertiary)]">
-          Decks · {decks.length}
+          Decks
         </p>
         <div className="space-y-0.5">
           {decks.map((deck) => {
