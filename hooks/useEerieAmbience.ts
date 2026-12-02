@@ -3,29 +3,65 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const LS_KEY = "grimoire:eerieSound";
+const SRC = "/Kallu.wav"; // assets/Kallu.wav served from /public
+
+// Calm baseline (low volume). Distorted mode is NOT louder than calm.
+const CALM_GAIN = 0.4;
+const STRESSED_GAIN = 0.3; // slightly reduced in distorted mode for ear safety
+const NOISE_CALM = 0.0;
+const NOISE_STRESSED = 0.06; // low; not harsh
+const DISTORTION_CALM = 0;
+const DISTORTION_STRESSED = 70; // WaveShaper amount
+const GLITCH_MIN_MS = 60_000; // ~1 minute
+const GLITCH_MAX_MS = 23 * 60 * 60 * 1000; // ~23 hours
+const RESULTS_DISTORT_MS = 4000;
+
+// Custom event fired by StudyMode results (pass OR failed) to distort the music.
+export const STUDY_RESULTS_EVENT = "grimoire:study-results";
 
 type AudioCtor = typeof AudioContext;
 
-function getAudioContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const w = window as typeof window & { webkitAudioContext?: AudioCtor };
-  const Ctor = window.AudioContext || w.webkitAudioContext;
-  if (!Ctor) return null;
-  return new Ctor();
+function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
+  const n = 44100;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  const k = amount;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = k === 0 ? x : ((3 + k) * x) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
+function makeNoise(ctx: AudioContext): AudioBufferSourceNode {
+  const len = Math.floor(ctx.sampleRate * 2);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  return src;
 }
 
 /**
- * Synthesized eerie ambience — no audio asset required.
- * A low, detuned drone + sub + filtered noise + slow LFO, breathing under
- * everything. Browsers require a user gesture before audio can start, so
- * playback begins on the first pointer/key press. Provides a mute toggle,
- * persists preference, keeps volume low, and can't produce harsh sound.
+ * Background ambience using `kallu.wav` (assets/Kallu.wav → /public/Kallu.wav).
+ * - Calm looped low-volume baseline via Web Audio (`createMediaElementSource`).
+ * - **Study results (pass OR failed):** `STUDY_RESULTS_EVENT` → distorted + noise, then back to calm.
+ *   (NOT actually ear-piercing; safe caps + limiter; see notes.)
+ * - **Random breaks:** brief distortion glitch then continue, at random intervals (~1 min … ~23 h).
+ * - Gesture start (autoplay policy), mute toggle, persisted, cleanup on unmount.
+ * NOTE: cannot honor literal "ear-deafening" safely; distortion + noise + NOT louder + compressor.
  */
 export function useEerieAmbience() {
   const ctxRef = useRef<AudioContext | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const masterRef = useRef<GainNode | null>(null);
+  const distortionRef = useRef<WaveShaperNode | null>(null);
+  const noiseGainRef = useRef<GainNode | null>(null);
+  const noiseRef = useRef<AudioBufferSourceNode | null>(null);
   const startedRef = useRef(false);
-  const stoppersRef = useRef<Array<() => void>>([]);
+  const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const glitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [muted, setMuted] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -35,102 +71,155 @@ export function useEerieAmbience() {
       return false;
     }
   });
+  const mutedRef = useRef(muted);
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
 
-  const applyMute = useCallback((m: boolean) => {
-    const ctx = ctxRef.current;
-    const master = masterRef.current;
-    if (ctx && master) {
-      const target = m ? 0 : 0.06;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.linearRampToValueAtTime(target, ctx.currentTime + 0.4);
-    }
+  const ramp = useCallback((param: AudioParam, value: number, ctx: AudioContext, t = 0.25) => {
+    param.cancelScheduledValues(ctx.currentTime);
+    param.linearRampToValueAtTime(value, ctx.currentTime + t);
+  }, []);
+
+  // ── distorted vs calm ──
+  const applyMode = useCallback(
+    (stressed: boolean) => {
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      const distortion = distortionRef.current;
+      const noiseGain = noiseGainRef.current;
+      if (!ctx || !master || !distortion || !noiseGain) return;
+      if (mutedRef.current) return;
+      distortion.curve = makeDistortionCurve(stressed ? DISTORTION_STRESSED : DISTORTION_CALM);
+      ramp(master.gain, stressed ? STRESSED_GAIN : CALM_GAIN, ctx);
+      ramp(noiseGain.gain, stressed ? NOISE_STRESSED : NOISE_CALM, ctx);
+    },
+    [ramp]
+  );
+
+  const setStressed = useCallback(
+    (on: boolean, autoRestoreMs?: number) => {
+      applyMode(on);
+      if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+      if (on && autoRestoreMs != null) {
+        modeTimerRef.current = setTimeout(() => applyMode(false), autoRestoreMs);
+      }
+    },
+    [applyMode]
+  );
+
+  // brief distortion "glitch" then continue
+  const triggerGlitch = useCallback(() => {
+    if (mutedRef.current) return;
+    applyMode(true);
+    if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+    modeTimerRef.current = setTimeout(() => applyMode(false), gsapRandom(220, 650));
+  }, [applyMode]);
+
+  // ── random breaks, irregular: ~1 min … ~23 h ──
+  const scheduleRandomGlitch = useCallback(function sched() {
+    const wait = gsapRandom(GLITCH_MIN_MS, GLITCH_MAX_MS);
+    glitchTimerRef.current = setTimeout(() => {
+      triggerGlitch();
+      sched(); // reschedule with a fresh random delay
+    }, wait);
+
+  }, [triggerGlitch]);
+
+  // ── build graph + element ──
+  const ensureGraph = useCallback(() => {
+    if (ctxRef.current || typeof window === "undefined") return;
+    const w = window as typeof window & { webkitAudioContext?: AudioCtor };
+    const Ctor = window.AudioContext || w.webkitAudioContext;
+    if (!Ctor) return;
+
+    const ctx = new Ctor();
+    ctxRef.current = ctx;
+
+    const audio = new Audio(SRC);
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.crossOrigin = "anonymous";
+    audio.volume = 1; // gain handled by Web Audio master
+    audioRef.current = audio;
+
+    const source = ctx.createMediaElementSource(audio);
+
+    const distortion = ctx.createWaveShaper();
+    distortion.curve = makeDistortionCurve(DISTORTION_CALM);
+    distortion.oversample = "4x";
+
+    const noise = makeNoise(ctx);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = NOISE_CALM;
+    noise.connect(noiseGain);
+    noise.start();
+    noiseRef.current = noise;
+
+    const master = ctx.createGain();
+    master.gain.value = 0; // fade in
+
+    // safety limiter — nothing can exceed a safe ceiling
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -18;
+    limiter.knee.value = 24;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+
+    source.connect(distortion);
+    distortion.connect(master);
+    noiseGain.connect(master);
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+
+    masterRef.current = master;
+    distortionRef.current = distortion;
+    noiseGainRef.current = noiseGain;
+
+    // fade in calm
+    master.gain.linearRampToValueAtTime(CALM_GAIN, ctx.currentTime + 3);
   }, []);
 
   const start = useCallback(() => {
-    if (startedRef.current) return;
-    const ctx = getAudioContext();
+    ensureGraph();
+    const ctx = ctxRef.current;
+    const audio = audioRef.current;
     if (!ctx) return;
-    startedRef.current = true;
-    ctxRef.current = ctx;
-
     if (ctx.state === "suspended") void ctx.resume();
+    if (!startedRef.current) {
+      startedRef.current = true;
+      applyMode(false);
+      scheduleRandomGlitch();
+    }
+    if (mutedRef.current) return;
+    void audio?.play().catch(() => {});
+  }, [ensureGraph, applyMode, scheduleRandomGlitch]);
 
-    const master = ctx.createGain();
-    master.gain.value = 0;
-    master.connect(ctx.destination);
-    masterRef.current = master;
-
-    // fade in slowly
-    const target = muted ? 0 : 0.06;
-    master.gain.linearRampToValueAtTime(target, ctx.currentTime + 3);
-
-    const stoppers: Array<() => void> = [];
-
-    const osc = (freq: number, type: OscillatorType, gain: number) => {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = freq;
-      const g = ctx.createGain();
-      g.gain.value = gain;
-      o.connect(g);
-      g.connect(master);
-      o.start();
-      stoppers.push(() => {
-        try { o.stop(); } catch { /* noop */ }
-      });
+  // build once on mount
+  useEffect(() => {
+    ensureGraph();
+    return () => {
+      if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+      if (glitchTimerRef.current) clearTimeout(glitchTimerRef.current);
+      try { noiseRef.current?.stop(); } catch { /* noop */ }
+      const audio = audioRef.current;
+      try { audio?.pause(); if (audio) { audio.src = ""; audio.load(); } } catch { /* noop */ }
+      const ctx = ctxRef.current;
+      if (ctx) void ctx.close();
+      ctxRef.current = null;
+      audioRef.current = null;
+      masterRef.current = null;
+      distortionRef.current = null;
+      noiseGainRef.current = null;
+      noiseRef.current = null;
+      startedRef.current = false;
     };
-
-    // low detuned drone (two slightly offset sines -> slow beating)
-    osc(55, "sine", 0.5);
-    osc(55.5, "sine", 0.45);
-    // sub octave
-    osc(27.5, "sine", 0.35);
-    // cold fifth-ish partial, very quiet
-    osc(82.4, "triangle", 0.12);
-    // a faint dissonant undertone a semitone below, breathing
-    osc(51.9, "sine", 0.18);
-
-    // filtered noise — distant "room tone"
-    const noiseLen = Math.floor(ctx.sampleRate * 2);
-    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < noiseLen; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuf;
-    noise.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 320;
-    const ng = ctx.createGain();
-    ng.gain.value = 0.12;
-    noise.connect(lp);
-    lp.connect(ng);
-    ng.connect(master);
-    noise.start();
-    stoppers.push(() => {
-      try { noise.stop(); } catch { /* noop */ }
-    });
-
-    // slow LFO on master gain — gentle swell
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.07;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 0.012;
-    lfo.connect(lfoGain);
-    lfoGain.connect(master.gain);
-    lfo.start();
-    stoppers.push(() => {
-      try { lfo.stop(); } catch { /* noop */ }
-    });
-
-    stoppersRef.current = stoppers;
-
-    // nothing is hidden; provide cleanup on unmount via returned stop
-  }, [muted]);
+  }, [ensureGraph]);
 
   // start on first user gesture (autoplay policy)
   useEffect(() => {
-    if (muted) return; // if muted, still allow toggle to start later
+    if (muted) return;
     const begin = () => {
       start();
       window.removeEventListener("pointerdown", begin);
@@ -144,35 +233,42 @@ export function useEerieAmbience() {
     };
   }, [muted, start]);
 
+  // StudyMode results (pass OR failed) → distorted + noise, then calm
+  useEffect(() => {
+    const onResults = () => setStressed(true, RESULTS_DISTORT_MS);
+    window.addEventListener(STUDY_RESULTS_EVENT, onResults);
+    return () => window.removeEventListener(STUDY_RESULTS_EVENT, onResults);
+  }, [setStressed]);
+
   const toggleMuted = useCallback(() => {
     setMuted((m) => {
       const next = !m;
       try { localStorage.setItem(LS_KEY, next ? "1" : "0"); } catch { /* noop */ }
-      // ensure audio graph exists; starting on toggle counts as a gesture
-      if (!next) start();
-      applyMute(next);
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      const audio = audioRef.current;
+      if (ctx && master) ramp(master.gain, next ? 0 : CALM_GAIN, ctx);
+      if (next) audio?.pause();
+      else { void ctx?.resume(); void audio?.play().catch(() => {}); }
+      if (next) applyMode(false);
       return next;
     });
-  }, [applyMute, start]);
+  }, [applyMode, ramp]);
 
-  // reflect external changes + persist
+  // persist + sync
   useEffect(() => {
-    applyMute(muted);
+    const audio = audioRef.current;
+    const ctx = ctxRef.current;
+    const master = masterRef.current;
+    if (muted) { audio?.pause(); }
+    else if (startedRef.current) { void ctx?.resume(); void audio?.play().catch(() => {}); }
+    if (ctx && master) ramp(master.gain, muted ? 0 : CALM_GAIN, ctx);
     try { localStorage.setItem(LS_KEY, muted ? "1" : "0"); } catch { /* noop */ }
-  }, [muted, applyMute]);
-
-  // cleanup on unmount
-  useEffect(() => {
-    return () => {
-      stoppersRef.current.forEach((s) => s());
-      stoppersRef.current = [];
-      const ctx = ctxRef.current;
-      if (ctx) void ctx.close();
-      ctxRef.current = null;
-      masterRef.current = null;
-      startedRef.current = false;
-    };
-  }, []);
+  }, [muted, ramp]);
 
   return { muted, toggleMuted };
+}
+
+function gsapRandom(min: number, max: number): number {
+  return min + Math.random() * (max - min);
 }

@@ -16,7 +16,6 @@ export default function TopBar({
   onSearchChange,
   onBrandClick,
   onCreateDeck,
-  onOpenPalette,
 }: TopBarProps) {
   return (
     <header className="h-16 px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-4 bg-[var(--surface-page)]">

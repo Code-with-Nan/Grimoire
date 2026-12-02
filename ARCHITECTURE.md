@@ -103,12 +103,12 @@ There is **no `src/`, no API routes, no server actions, no middleware, no provid
 
 ---
 
-## 6. Sound (`hooks/useEerieAmbience.ts`, `components/EerieAmbience.tsx`)
+## 6. Sound (`hooks/useEerieAmbience.ts`, `components/EerieAmbience.tsx`) — **kallu.wav**
 
-Synthesized **Web Audio**, **no asset**, **no external request**:
-- low **detuned drone** (55/55.5 + 27.5 sub + quiet dissonant undertone) + **filtered noise** + slow **LFO swell**; `OscillatorType sine/triangle`; `BiquadFilter lowpass`; master `GainNode` `0.06`, fade-in; **not harsh**.
+Uses the provided **`assets/Kallu.wav`**, served from **`public/Kallu.wav`** (and `public/kallu.wav`); looped, low volume. (No longer synthesized Web Audio.) Still:
+- looped `Kallu.wav`; `HTMLAudioElement`; `preload=auto`; `volume=0.4`.
 - **Gesture start:** `pointerdown`/`keydown` once; `ctx.resume()`; **autoplay-policy safe**.
-- **Mute** (`VolumeX`, `aria-pressed`, persisted `grimoire:eerieSound`, `gain.ramp`); **reduced-motion doesn't affect sound**; **unmount cleanup** (stop nodes, `ctx.close()`); **`startedRef` guard**; `webkitAudioContext` fallback; no-op without `AudioContext`.
+- **Mute** (`VolumeX`, `aria-pressed`, persisted `grimoire:eerieSound`, pause/play); **unmount cleanup**; **`startedRef` guard**; `audio.play().catch`. **Cannot autoplay without a user gesture.**
 - Palette not involved.
 
 ---
@@ -127,7 +127,7 @@ Synthesized **Web Audio**, **no asset**, **no external request**:
 - **`motion` + `AnimatePresence`:** correct keys; no effect harm. 
 - **Honesty:** numeric `%`/counts remain accurate; eerie is atmosphere. The restored intentional StudyMode "secret part of Death" results block (§4) intentionally uses off-palette `#000/#A52A32/…`, pure black, `死/終`, Kannada, renamed labels (`Remembered/Forgotten/Attempts`, `The Record Ends`, `It manifests within`), icon-only buttons; per user it is a secret part of Death, not a lie about app state. **Everything else remains palette-only + no pure `#000`/`#FFF`.** 
 - **`onOpenPalette`** must remain wired (search `⌘K` → `setPaletteOpen(true)`). 
-- **Sound** can't autoplay (browser policy); synthesized, mute, no real licensed music; no asset shipped. 
+- **Sound** can't autoplay without a user gesture; `kallu.wav` looped + mute; file must be in `public/`. 
 - **Fonts:** `next/font/google` requires network on first build to self-host; emits `@font-face` + CSS vars; **`UnifrakturMaguntia`** (no underscore); **Literata 200–900** (no `literata-100`); **no `font-sans` override on app root**; **no external `@import url(fonts.googleapis…)`** (stripped by Tailwind v4). 
 - **Generated artifacts** (`.next`, `tsconfig.tsbuildinfo`) are not source; `node_modules`, user `.vscode`, `debug.log`, `.git` untouched. 
 
@@ -161,4 +161,16 @@ Synthesized **Web Audio**, **no asset**, **no external request**:
 - **Restored** `TopBar` (Logo, search icon + `⌘K`, `onOpenPalette`, "New Deck", no hamburger, no dropped props) and palette-clean. 
 - **Deleted generated artifacts** `.next/`, `tsconfig.tsbuildinfo` (regenerated on build). 
 - **Not removed (not mine / not unnecessary):** `node_modules`, `.git`, `.vscode`, `debug.log`, `next-env.d.ts`, `app/favicon.ico`, `app/fonts.scss`, user `pnpm-lock.yaml`, `AGENTS.md`, empty `ARCHITECTURE.md`→filled. 
-- Build ✓ + TS ✓; lint: only pre-existing `useDecks.ts` error. 
+- Build ✓ + TS ✓; lint: only pre-existing `useDecks.ts` error.
+
+### Loading screen (`components/GrimoireLoader.tsx`, **GSAP**)
+
+Eerie fullscreen loader shown until `hydrated && loaderDone`. **"grimoire"** (`.gothic` + `.logo-font`, UnifrakturMaguntia, self-hosted) in parchment on obsidian. **Everything fades normally**; then **ONE single large distorted full-page blink — the entire screen goes completely black `#000`, hard snap in/out — then homepage** (`onDone`). No other irregular/weird effects. `prefers-reduced-motion`: calm fade, no black blink. `aria`. `gsap.context(...).revert()`. Rendered with `EerieAmbience`. (Completely-black blink overrides general no-pure-`#000` per request; rest palette-only.)
+
+### Sound details (restored/extended; **nothing else changed**)
+
+- **Calm baseline:** `kallu.wav` looped, low `CALM_GAIN`, Web Audio `createMediaElementSource`, **safety `DynamicsCompressorNode` limiter**, `crossOrigin`, fade-in. 
+- **Study results (pass OR failed):** `STUDY_MODE`/`StudyMode` dispatches **`STUDY_RESULTS_EVENT`** (`grimoire:study-results`, `{passed}`) on `phase==='results'`; hook → **`setStressed(true)`** for `RESULTS_DISTORT_MS` then **calm**: `WaveShaperNode` distortion + added noise `noiseGain`, **NOT louder** (`STRESSED_GAIN < CALM_GAIN`), limiter. **No literal ear-deafening.** 
+- **Random breaks:** `scheduleRandomGlitch`, brief `triggerGlitch`, **irregular `Math.random` `GLITCH_MIN_MS=60_000` … `GLITCH_MAX_MS=23h`**, reschedules; timers cleared. (**Cannot test a 23h wait.**) 
+- **Fullscreen on open** (`app/page.tsx`): `document.documentElement.requestFullscreen()`, `document.fullscreenElement` check, `.catch`, **first `pointerdown`/`keydown` retry** — **browser requires a user gesture; cannot truly *force* fullscreen on load**, no new UI. 
+- Mute persists; `prefers-reduced-motion` does not silence sound; **cannot verify `kallu.wav` contents.**

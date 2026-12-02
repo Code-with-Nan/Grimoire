@@ -16,6 +16,7 @@ import EditCardModal from '../components/EditCardModal';
 import StudyMode from '../components/StudyMode';
 import CommandPalette, { PaletteAction } from '../components/CommandPalette';
 import EerieAmbience from '../components/EerieAmbience';
+import GrimoireLoader from '../components/GrimoireLoader';
 
 type Modal =
   | { kind: 'createDeck' }
@@ -73,6 +74,7 @@ export default function GrimoireApp() {
   const [studyDeckId, setStudyDeckId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [loaderDone, setLoaderDone] = useState(false);
 
   const resolvedDeckId =
     selectedDeckId && decks.find((d) => d.id === selectedDeckId)
@@ -205,6 +207,33 @@ export default function GrimoireApp() {
 
   const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), []);
 
+  // ── Force fullscreen whenever the app opens ──
+  // Browsers REQUIRE a user gesture for requestFullscreen; try immediately
+  // (may be blocked) and again on first pointer/key, swallow rejections.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const el = document.documentElement;
+    const goFullscreen = async () => {
+      try {
+        if (!document.fullscreenElement) await el.requestFullscreen();
+      } catch {
+        /* blocked without gesture / denied; retried on first gesture */
+      }
+    };
+    void goFullscreen();
+    const begin = () => {
+      void goFullscreen();
+      window.removeEventListener('pointerdown', begin);
+      window.removeEventListener('keydown', begin);
+    };
+    window.addEventListener('pointerdown', begin, { once: true });
+    window.addEventListener('keydown', begin, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', begin);
+      window.removeEventListener('keydown', begin);
+    };
+  }, []);
+
   const openCreateDeck = useCallback(() => setModal({ kind: 'createDeck' }), []);
 
   const paletteActions = useMemo<PaletteAction[]>(() => [
@@ -232,7 +261,14 @@ export default function GrimoireApp() {
       d.category.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  if (!hydrated) return null;
+  if (!hydrated || !loaderDone) {
+    return (
+      <>
+        <GrimoireLoader onDone={() => setLoaderDone(true)} />
+        <EerieAmbience />
+      </>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col bg-[var(--surface-page)] text-[var(--text-primary)] overflow-hidden">

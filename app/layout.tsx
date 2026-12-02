@@ -20,6 +20,7 @@ const unifrakturMaguntia = UnifrakturMaguntia({
 
 export const metadata: Metadata = {
   title: "Grimoire",
+  icons: "",
   description: "just an app",
 };
 

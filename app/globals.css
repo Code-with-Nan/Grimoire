@@ -10,13 +10,13 @@
   color-scheme: dark;
 
   /* ── 1. Required palette tokens (exact values) ─────────────────────────── */
-  --obsidian:  #0B0B0D;
+  --obsidian:  #030303;
   --charcoal:  #2A2A2E;
   --aubergine: #332632;
   --parchment: #E8DCC3;
   --gold:      #C9A227;
   --lavender:  #82768F;
-  --oxblood:   #6E1E1E;
+  --oxblood:   #6e1616;
   --sage:      #777D68;
 
   /* ── 2. Surfaces ───────────────────────────────────────────────────────── */

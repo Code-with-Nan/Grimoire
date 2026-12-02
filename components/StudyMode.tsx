@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Flashcard } from '../data/types';
 import { motion } from 'framer-motion';
+import { STUDY_RESULTS_EVENT } from '../hooks/useEerieAmbience';
 import { gsap } from 'gsap';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -153,54 +154,6 @@ function reducer(state: State, action: Action): State {
       return state;
   }
 }
-
-// ─── Confetti ────────────────────────────────────────────────────────────────
-
-const CONFETTI_COLORS = [
-  'var(--gold)',
-  'var(--parchment)',
-  'var(--lavender)',
-  'var(--sage)',
-  'var(--oxblood)',
-  'var(--aubergine)',
-  'var(--charcoal)',
-];
-
-function Confetti() {
-  const pieces = Array.from({ length: 18 }, (_, i) => ({
-    left: (i * 5.7 + 3) % 97,
-    delay: (i * 0.22) % 3,
-    duration: 3.2 + (i % 5) * 0.55,
-    drift: ((i % 7) - 3) * 24,
-    size: 6 + (i % 3) * 3,
-    round: i % 2 === 0,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-  }));
-
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {pieces.map((p, i) => (
-        <span
-          key={i}
-          className="absolute top-0"
-          style={
-            {
-              left: `${p.left}%`,
-              width: p.size,
-              height: p.round ? p.size : p.size * 1.8,
-              backgroundColor: p.color,
-              borderRadius: p.round ? '9999px' : '2px',
-              opacity: 0,
-              animation: `confetti-fall ${p.duration}s linear ${p.delay}s infinite`,
-              '--drift': `${p.drift}px`,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
 // ─── Component ───────────────────────────────────────────────────────────────
 
 interface StudyModeProps {
@@ -247,6 +200,16 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
 
   // ── GSAP ephemeral entrance for the results medallion ──
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  // Notify eerie ambience: study results (pass OR failed) → distorted + noise, then calm
+  useEffect(() => {
+    if (phase === 'results') {
+      const pct = totalCards > 0 ? Math.round((masteredCount / totalCards) * 100) : 0;
+      window.dispatchEvent(
+        new CustomEvent(STUDY_RESULTS_EVENT, { detail: { passed: pct === 100 } })
+      );
+    }
+  }, [phase, masteredCount, totalCards]);
   useEffect(() => {
     if (phase === 'results' && resultsRef.current) {
       gsap.fromTo(
@@ -257,149 +220,102 @@ export default function StudyMode({ deckTitle, cards, onExit }: StudyModeProps) 
     }
   }, [phase]);
 
-  if (phase === 'results') {
-    const pct = Math.round((masteredCount / totalCards) * 100);
-    const perfect = pct === 100;
-    const CIRC = 2 * Math.PI * 52;
 
-    const stats = [
-      {
-        icon: CheckCircle2,
-        value: masteredCount,
-        label: 'Remembered',
-        color: '#78947D',
-      },
-      {
-        icon: XCircle,
-        value: totalCards - masteredCount,
-        label: 'Forgotten',
-        color: '#A52A32',
-      },
-      {
-        icon: BookOpen,
-        value: passNumber,
-        label: 'Attempts',
-        color: '#B9A59B',
-      },
-    ];
 
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
-        className="fixed inset-0 z-50 overflow-y-auto bg-[#000] text-[#E5DAD3]"
+
+
+if (phase === 'results') {
+  const pct = Math.round((masteredCount / totalCards) * 100);
+  const perfect = pct === 100;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.5 }}
+      className="fixed inset-0 z-50 bg-black text-[#E5DED5] overflow-hidden"
+    >
+      <button
+        onClick={onExit}
+        className="absolute top-8 right-9 text-[#444] hover:text-white transition"
       >
+        <X size={19} strokeWidth={1.5} />
+      </button>
 
+      <main className="min-h-screen w-full flex flex-col justify-center px-8 sm:px-16 lg:px-24">
 
-
-        {/* Brand mark */}
-        <div className="absolute top-6 left-6 flex items-center gap-3 select-none">
-          <span className="text-xl text-[#A52A32]">
-            死
-          </span>
-        </div>
-
-        <button
-          onClick={onExit}
-          className="absolute top-6 right-6 p-2 rounded-lg text-[#938780] hover:text-[#E5DAD3] hover:bg-[#211719] transition"
-          title="Exit (Esc)"
+        {/* Heading */}
+        <motion.h1
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="logo-font text-[#A52A32] text-3xl sm:text-5xl lg:text-6xl mb-6"
         >
-          <X className="w-5 h-5" />
-        </button>
+          {perfect ? 'It remembers.' : 'It forgets.'}
+        </motion.h1>
 
-        {/* Content */}
-        <div className="relative min-h-full flex flex-col items-center justify-center px-6 py-16 sm:py-20">
+        {/* Score */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35, duration: 0.7 }}
+          className="font-serif font-normal leading-[0.85] tracking-[-0.08em] text-[clamp(130px,25vw,340px)]"
+        >
+          {pct}<span className="text-[#A52A32]">%</span>
+        </motion.div>
 
-          {/* Death seal */}
-          <div className="relative mb-2" ref={resultsRef}>
-            <div
-              className="absolute inset-[-24px] rounded-full"
-            />
-
+        {/* Statistics */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.7 }}
+          className="flex gap-12 sm:gap-20 mt-12"
+        >
+          <div>
+            <p className="text-2xl sm:text-3xl tabular-nums">{masteredCount}</p>
+            <p className="text-[9px] tracking-widest text-[#555] mt-2">KEPT</p>
           </div>
 
-          {/* Heading */}
-          <div className="animate-rise-in flex flex-col items-center mb-10">
-            <h1 className="text-4xl sm:text-7xl font-semibold tracking-tight text-[#A52A32] mb-3 logo-font">
-              <span className="text-6xl text-[#A52A32]">
-                {perfect ? '終' : '死'}
-              </span> {perfect ? 'The vessel accepts it' : 'Log terminated. Subject missing.'}            <span className="text-6xl text-[#A52A32]">
-                {perfect ? '終' : '死'}
-              </span>
-
-
-            </h1>
-
-            <p className="text-sm text-[#938780] ">
-              &lt;&lt; {deckTitle} &gt;&gt;
+          <div>
+            <p className="text-2xl sm:text-3xl text-[#A52A32] tabular-nums">
+              {totalCards - masteredCount}
             </p>
+            <p className="text-[9px] tracking-widest text-[#555] mt-2">LOST</p>
           </div>
 
-          {/* Score */}
-          <div
-            className="animate-rise-in relative w-40 h-40 mb-12"
-            style={{ animationDelay: '0.15s' }}
+          <div>
+            <p className="text-2xl sm:text-3xl tabular-nums">{passNumber}</p>
+            <p className="text-[9px] tracking-widest text-[#555] mt-2">TRIES</p>
+          </div>
+        </motion.div>
+
+        {/* Actions */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.9 }}
+          className="absolute bottom-10 right-9 sm:right-16 flex items-center gap-8"
+        >
+          <button
+            onClick={() => dispatch({ type: 'RESTART' })}
+            className="text-xs tracking-[0.2em] text-[#666] hover:text-white transition"
           >
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-bold tabular-nums">
-                {pct}%
-              </span>
-              <span className="mt-1 text-[10px] text-[#938780] tracking-[0.2em]">
-                ನೆನಪಿಸಿಕೊಂಡ
-              </span>
-            </div>
-          </div>
+            REPEAT
+          </button>
 
-          {/* Statistics */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-5 mb-12 w-full max-w-lg">
-            {stats.map((s, i) => (
-              <div
-                key={s.label}
-                className="animate-rise-in flex flex-col items-center gap-2 rounded-lg bg-[#151112] border border-[#302123] px-3 py-5"
-                style={{ animationDelay: `${0.3 + i * 0.12}s` }}
-              >
-
-                <span className="text-2xl font-bold tabular-nums">
-                  {s.value}
-                </span>
-
-                <span className="text-[10px] text-[#938780]">
-                  {s.label}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Actions */}
-          <div
-            className="animate-rise-in flex flex-col sm:flex-row gap-3"
-            style={{ animationDelay: '0.65s' }}
+          <button
+            onClick={onExit}
+            className="text-xs tracking-[0.2em] text-[#A52A32] hover:text-white transition"
           >
-            <button
-              onClick={() => dispatch({ type: 'RESTART' })}
-              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-[#211719] border border-[#382326] hover:bg-[#302023] text-sm font-semibold transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+            EXIT
+          </button>
+        </motion.div>
 
-            <button
-              onClick={onExit}
-              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg bg-[#A52A32] hover:bg-[#BD343D] text-white text-sm font-semibold transition"
-            >
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Footer */}
-          <p className="mt-4 text-[11px] tracking-widest text-[#71383A]">
-            ಈ ಜ್ಞಾನವನ್ನು ಏನು ಮಾಡುತ್ತಾ?
-          </p>
-        </div>
-      </motion.div>
-    );
-  }
+      </main>
+    </motion.div>
+  );
+}
 
   if (!current) return null;
 

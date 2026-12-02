@@ -4,7 +4,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { useEerieAmbience } from '../hooks/useEerieAmbience';
 
 /**
- * Floating eerie-ambience toggle (synthesized Web Audio; no asset).
+ * Floating eerie-ambience toggle (kallu.wav background loop).
  * Minimal, palette-only. Mute state persisted. Sound starts on first
  * user gesture; honoring browser autoplay policy.
  */
