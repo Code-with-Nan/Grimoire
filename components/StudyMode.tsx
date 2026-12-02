@@ -7,14 +7,11 @@ import {
   RotateCcw,
   CheckCircle2,
   XCircle,
-  Trophy,
   ArrowRight,
   Keyboard,
-  Sparkles,
   BookOpen,
 } from 'lucide-react';
 import { Flashcard } from '../data/types';
-import Logo from './Logo';
 import { motion } from 'framer-motion';
 import { gsap } from 'gsap';
 
