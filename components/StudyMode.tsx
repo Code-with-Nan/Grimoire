@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useReducer, useCallback, useRef } from 'react';
+import { useEffect, useReducer, useCallback, useRef, useState } from 'react';
 import {
   X,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   Keyboard,
+  Shuffle,
+  Eye,
 } from 'lucide-react';
 import { Flashcard, StudySessionResult } from '../data/types';
 import { motion, useReducedMotion } from 'framer-motion';
 import { STUDY_RESULTS_EVENT } from '../hooks/useEerieAmbience';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import { gsap } from 'gsap';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 interface StudyCard {
   card: Flashcard;
-  round: number; // which pass this card is in (starts at 1)
+  round: number;
 }
 
 type Phase = 'studying' | 'results';
@@ -26,10 +26,10 @@ type Phase = 'studying' | 'results';
 const MAX_ROUNDS = 2;
 
 interface State {
-  queue: StudyCard[];          // cards still to show this pass
-  done: Flashcard[];           // cards the user marked "know it"
-  lost: Flashcard[];           // cards that used both attempts without being known
-  requeue: StudyCard[];        // "still learning" pile, promoted after pass ends
+  queue: StudyCard[];
+  done: Flashcard[];
+  lost: Flashcard[];
+  requeue: StudyCard[];
   current: StudyCard | null;
   isFlipped: boolean;
   phase: Phase;
@@ -41,9 +41,7 @@ type Action =
   | { type: 'FLIP' }
   | { type: 'KNOW_IT' }
   | { type: 'STILL_LEARNING' }
-  | { type: 'RESTART' };
-
-// ─── Helpers ────────────────────────────────────────────────────────────────
+  | { type: 'RESTART'; cards: Flashcard[] };
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -69,8 +67,6 @@ function buildInitialState(cards: Flashcard[]): State {
   };
 }
 
-// ─── Reducer ────────────────────────────────────────────────────────────────
-
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'FLIP':
@@ -84,15 +80,10 @@ function reducer(state: State, action: Action): State {
       const requeue = state.requeue;
 
       if (nextQueue.length === 0 && requeue.length === 0) {
-        // All cards mastered
         return { ...state, done, current: null, queue: [], phase: 'results' };
       }
       if (nextQueue.length === 0) {
-        // Pass over — start a new pass with the requeue pile
-        const newPass = shuffle(requeue).map((sc) => ({
-          ...sc,
-          round: sc.round + 1,
-        }));
+        const newPass = shuffle(requeue).map((sc) => ({ ...sc, round: sc.round + 1 }));
         return {
           ...state,
           done,
@@ -103,46 +94,21 @@ function reducer(state: State, action: Action): State {
           passNumber: state.passNumber + 1,
         };
       }
-      return {
-        ...state,
-        done,
-        queue: nextQueue.slice(1),
-        current: nextQueue[0],
-        isFlipped: false,
-      };
+      return { ...state, done, queue: nextQueue.slice(1), current: nextQueue[0], isFlipped: false };
     }
 
     case 'STILL_LEARNING': {
       if (!state.current || !state.isFlipped) return state;
-
       const canRetry = state.current.round < MAX_ROUNDS;
-      const requeue = canRetry
-        ? [...state.requeue, state.current]
-        : state.requeue;
-      const lost = canRetry
-        ? state.lost
-        : [...state.lost, state.current.card];
+      const requeue = canRetry ? [...state.requeue, state.current] : state.requeue;
+      const lost = canRetry ? state.lost : [...state.lost, state.current.card];
       const nextQueue = state.queue;
 
       if (nextQueue.length === 0 && requeue.length === 0) {
-        // Every card has now been mastered or has used its final attempt.
-        return {
-          ...state,
-          lost,
-          current: null,
-          queue: [],
-          requeue: [],
-          isFlipped: false,
-          phase: 'results',
-        };
+        return { ...state, lost, current: null, queue: [], requeue: [], isFlipped: false, phase: 'results' };
       }
-
       if (nextQueue.length === 0) {
-        // Pass over — start the single retry pass with the requeue pile
-        const newPass = shuffle(requeue).map((sc) => ({
-          ...sc,
-          round: sc.round + 1,
-        }));
+        const newPass = shuffle(requeue).map((sc) => ({ ...sc, round: sc.round + 1 }));
         return {
           ...state,
           lost,
@@ -153,40 +119,26 @@ function reducer(state: State, action: Action): State {
           passNumber: state.passNumber + 1,
         };
       }
-
-      return {
-        ...state,
-        lost,
-        requeue,
-        queue: nextQueue.slice(1),
-        current: nextQueue[0],
-        isFlipped: false,
-      };
+      return { ...state, lost, requeue, queue: nextQueue.slice(1), current: nextQueue[0], isFlipped: false };
     }
 
     case 'RESTART':
-      return buildInitialState(
-        // reconstruct full deck from done + lost + requeue + current + queue
-        [
-          ...state.done,
-          ...state.lost,
-          ...state.requeue.map((sc) => sc.card),
-          ...(state.current ? [state.current.card] : []),
-          ...state.queue.map((sc) => sc.card),
-        ]
-      );
+      return buildInitialState(action.cards);
 
     default:
       return state;
   }
 }
-// ─── Component ───────────────────────────────────────────────────────────────
 
 interface StudyModeProps {
   deckTitle: string;
   cards: Flashcard[];
   onExit: () => void;
   onComplete?: (result: StudySessionResult) => void;
+  /** When true, show definition first and ask for the term */
+  reverse?: boolean;
+  /** Only study starred cards */
+  starredOnly?: boolean;
 }
 
 export default function StudyMode({
@@ -194,8 +146,13 @@ export default function StudyMode({
   cards,
   onExit,
   onComplete,
+  reverse = false,
+  starredOnly = false,
 }: StudyModeProps) {
-  const [state, dispatch] = useReducer(reducer, cards, buildInitialState);
+  const initialCards = starredOnly ? cards.filter((c) => c.starred) : cards;
+  const [state, dispatch] = useReducer(reducer, initialCards, buildInitialState);
+  const [reverseMode, setReverseMode] = useState(reverse);
+  const [studyStarredOnly, setStudyStarredOnly] = useState(starredOnly);
   const reduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const cardControlRef = useRef<HTMLButtonElement>(null);
@@ -206,11 +163,8 @@ export default function StudyMode({
 
   const { current, isFlipped, phase, done, lost, totalCards, passNumber, queue } = state;
 
-  useEffect(() => {
-    onCompleteRef.current = onComplete;
-  }, [onComplete]);
+  useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
-  // Progress: unique cards mastered in this overall session
   const remaining = (current ? 1 : 0) + queue.length;
   const masteredCount = done.length;
   const lostCount = lost.length;
@@ -221,47 +175,30 @@ export default function StudyMode({
         ? Math.min(99, Math.round((masteredCount / totalCards) * 100))
         : 0;
 
-  // ── Keyboard shortcuts ──
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
-      if (
-        target &&
-        (target.isContentEditable ||
-          target.closest(
-            'input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]'
-          ))
-      ) {
-        return;
-      }
-
+      if (target && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]'))) return;
       if (phase === 'results') {
-        if (e.key === 'r' || e.key === 'R') dispatch({ type: 'RESTART' });
+        if (e.key === 'r' || e.key === 'R') {
+          const pool = studyStarredOnly ? cards.filter((c) => c.starred) : cards;
+          dispatch({ type: 'RESTART', cards: pool });
+        }
         return;
       }
-
-      // Space/Enter on a focused control should activate that control natively.
       const isControl = target?.closest('button, a, [role="button"], [role="link"]');
       if (isControl && (e.key === ' ' || e.key === 'Enter')) return;
-
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         if (!isFlipped) dispatch({ type: 'FLIP' });
         return;
       }
-
       if (isFlipped) {
-        if (e.key === 'ArrowRight' || e.key === '1') {
-          e.preventDefault();
-          dispatch({ type: 'KNOW_IT' });
-        }
-        if (e.key === 'ArrowLeft' || e.key === '2') {
-          e.preventDefault();
-          dispatch({ type: 'STILL_LEARNING' });
-        }
+        if (e.key === 'ArrowRight' || e.key === '1') { e.preventDefault(); dispatch({ type: 'KNOW_IT' }); }
+        if (e.key === 'ArrowLeft' || e.key === '2') { e.preventDefault(); dispatch({ type: 'STILL_LEARNING' }); }
       }
     },
-    [phase, isFlipped]
+    [phase, isFlipped, cards, studyStarredOnly]
   );
 
   useEffect(() => {
@@ -269,26 +206,13 @@ export default function StudyMode({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // ── GSAP ephemeral entrance for the results medallion ──
-  const resultsRef = useRef<HTMLDivElement>(null);
-
-  // Notify eerie ambience: study results (pass OR failed) → distorted + noise, then calm
   useEffect(() => {
     if (phase !== 'results') return;
-    window.dispatchEvent(
-      new CustomEvent(STUDY_RESULTS_EVENT, {
-        detail: { passed: totalCards > 0 && masteredCount === totalCards },
-      })
-    );
+    window.dispatchEvent(new CustomEvent(STUDY_RESULTS_EVENT, { detail: { passed: totalCards > 0 && masteredCount === totalCards } }));
   }, [phase, masteredCount, totalCards]);
 
-  // Record exactly one completed session per run. A restart starts a new run.
   useEffect(() => {
-    if (phase === 'studying') {
-      completedRef.current = false;
-      return;
-    }
-
+    if (phase === 'studying') { completedRef.current = false; return; }
     if (completedRef.current) return;
     completedRef.current = true;
     onCompleteRef.current?.({
@@ -296,151 +220,91 @@ export default function StudyMode({
       mastered: masteredCount,
       lost: lostCount,
       passes: passNumber,
+      masteredCardIds: done.map((c) => c.id),
+      lostCardIds: lost.map((c) => c.id),
     });
-  }, [phase, totalCards, masteredCount, lostCount, passNumber]);
+  }, [phase, totalCards, masteredCount, lostCount, passNumber, done, lost]);
+
   useEffect(() => {
-    if (phase !== 'results' || !resultsRef.current) return;
-
-    if (reduceMotion) {
-      gsap.set(resultsRef.current, { clearProps: 'transform,opacity' });
-      return;
-    }
-
-    const tween = gsap.fromTo(
-      resultsRef.current,
-      { scale: 0.6, opacity: 0 },
-      { scale: 1, opacity: 1, duration: 0.55, ease: 'back.out(1.6)' }
-    );
-
-    return () => {
-      tween.kill();
-    };
-  }, [phase, reduceMotion]);
-
-  // Keep focus in a meaningful place when the view or current card changes.
-  useEffect(() => {
-    if (phase === 'results') {
-      panelRef.current?.focus();
-    } else {
-      cardControlRef.current?.focus();
-    }
+    if (phase === 'results') panelRef.current?.focus();
+    else cardControlRef.current?.focus();
   }, [phase, current?.card.id, current?.round]);
 
+  const restart = () => {
+    const pool = studyStarredOnly ? cards.filter((c) => c.starred) : cards;
+    dispatch({ type: 'RESTART', cards: pool });
+  };
 
-
-
-
-if (phase === 'results') {
-  const perfect = totalCards > 0 && masteredCount === totalCards;
-  const pct = perfect
-    ? 100
-    : totalCards > 0
-      ? Math.min(99, Math.round((masteredCount / totalCards) * 100))
-      : 0;
-
-  return (
-    <motion.div
-      ref={panelRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Study results: ${pct}% mastered`}
-      tabIndex={-1}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0.15 : 0.5 }}
-      className="fixed inset-0 z-50 text-[var(--text-primary)] overflow-hidden"
-      style={{ background: 'var(--gradient-results)' }}
-    >
-      <button
-        type="button"
-        onClick={onExit}
-        aria-label="Exit study mode"
-        className="absolute top-8 right-9 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
+  if (phase === 'results') {
+    const perfect = totalCards > 0 && masteredCount === totalCards;
+    const pct = perfect ? 100 : totalCards > 0 ? Math.min(99, Math.round((masteredCount / totalCards) * 100)) : 0;
+    return (
+      <motion.div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Study results: ${pct}% mastered`}
+        tabIndex={-1}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.3 }}
+        className="fixed inset-0 z-50 text-[var(--text-primary)] overflow-hidden"
+        style={{ background: 'var(--gradient-results)' }}
       >
-        <X size={19} strokeWidth={1.5} />
-      </button>
-
-      <main className="min-h-screen w-full flex flex-col justify-center px-8 sm:px-16 lg:px-24">
-
-        {/* Heading */}
-        <motion.h1
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduceMotion ? 0 : 0.2, duration: reduceMotion ? 0.15 : 0.3 }}
-          className={`logo-font text-3xl sm:text-5xl lg:text-6xl mb-6 ${perfect ? 'text-[var(--success)]' : 'text-[var(--error)]'}`}
-        >
-          {perfect ? 'It remembers.' : 'It forgets.'}
-        </motion.h1>
-
-        {/* Score */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{
-            delay: reduceMotion ? 0 : 0.35,
-            duration: reduceMotion ? 0.2 : 0.7,
-          }}
-          className="font-serif font-normal leading-[0.85] tracking-[-0.08em] text-[clamp(130px,25vw,340px)]"
-        >
-          {pct}<span className={perfect ? 'text-[var(--success)]' : 'text-[var(--error)]'}>%</span>
-        </motion.div>
-
-        {/* Statistics */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: reduceMotion ? 0 : 0.7, duration: reduceMotion ? 0.15 : 0.3 }}
-          className="flex gap-12 sm:gap-20 mt-12"
-        >
-          <div>
-            <p className="text-2xl sm:text-3xl tabular-nums text-[var(--success)]">{masteredCount}</p>
-            <p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">KEPT</p>
+        <button type="button" onClick={onExit} aria-label="Exit study mode" className="absolute top-8 right-9 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition">
+          <X size={19} strokeWidth={1.5} />
+        </button>
+        <main className="min-h-screen w-full flex flex-col justify-center px-8 sm:px-16 lg:px-24">
+          <p className="text-xs tracking-[0.3em] text-[var(--text-tertiary)] uppercase mb-4">{deckTitle}</p>
+          <motion.h1 initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : 0.15, duration: 0.35 }}
+            className={`gothic text-4xl sm:text-6xl mb-6 ${perfect ? 'text-[var(--success)]' : 'text-[var(--error)]'}`}>
+            {perfect ? 'It remembers.' : 'It forgets.'}
+          </motion.h1>
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : 0.3, duration: 0.6 }}
+            className="font-serif font-normal leading-[0.85] tracking-[-0.08em] text-[clamp(110px,22vw,320px)]">
+            {pct}<span className={perfect ? 'text-[var(--success)]' : 'text-[var(--error)]'}>%</span>
+          </motion.div>
+          <div className="flex gap-12 sm:gap-20 mt-12">
+            <div><p className="text-2xl sm:text-3xl tabular-nums text-[var(--success)]">{masteredCount}</p><p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">KEPT</p></div>
+            <div><p className="text-2xl sm:text-3xl text-[var(--error)] tabular-nums">{lostCount}</p><p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">LOST</p></div>
+            <div><p className="text-2xl sm:text-3xl tabular-nums">{passNumber}</p><p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">PASSES</p></div>
           </div>
-
-          <div>
-            <p className="text-2xl sm:text-3xl text-[var(--error)] tabular-nums">
-              {lostCount}
-            </p>
-            <p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">LOST</p>
+          <div className="absolute bottom-10 right-9 sm:right-16 flex items-center gap-8">
+            <button type="button" onClick={restart} className="text-xs tracking-[0.2em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition">REPEAT</button>
+            <button type="button" onClick={onExit} className="text-xs tracking-[0.2em] text-[var(--text-error)] hover:text-[var(--text-primary)] transition">EXIT</button>
           </div>
+        </main>
+      </motion.div>
+    );
+  }
 
-          <div>
-            <p className="text-2xl sm:text-3xl tabular-nums">{passNumber}</p>
-            <p className="text-[9px] tracking-widest text-[var(--text-muted)] mt-2">TRIES</p>
+  if (!current) {
+    return (
+      <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label="Study mode" tabIndex={-1}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        className="fixed inset-0 z-50 bg-[var(--surface-page)] flex items-center justify-center text-[var(--text-primary)] p-8">
+        <div className="text-center space-y-4 max-w-md">
+          <p className="gothic text-3xl">No cards to study.</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {studyStarredOnly ? 'No starred cards in this deck. Star some cards or study the full deck.' : 'This deck is empty.'}
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            {studyStarredOnly && (
+              <button type="button" onClick={() => { setStudyStarredOnly(false); dispatch({ type: 'RESTART', cards }); }}
+                className="h-10 px-5 rounded-full bg-[var(--gold)] text-[var(--text-on-gold)] text-sm font-semibold">Study all cards</button>
+            )}
+            <button type="button" onClick={onExit} className="h-10 px-5 rounded-full text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">Close</button>
           </div>
-        </motion.div>
+        </div>
+      </motion.div>
+    );
+  }
 
-        {/* Actions */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: reduceMotion ? 0 : 0.9, duration: reduceMotion ? 0.15 : 0.3 }}
-          className="absolute bottom-10 right-9 sm:right-16 flex items-center gap-8"
-        >
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'RESTART' })}
-            className="text-xs tracking-[0.2em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-          >
-            REPEAT
-          </button>
-
-          <button
-            type="button"
-            onClick={onExit}
-            className="text-xs tracking-[0.2em] text-[var(--text-error)] hover:text-[var(--text-primary)] transition"
-          >
-            EXIT
-          </button>
-        </motion.div>
-
-      </main>
-    </motion.div>
-  );
-}
-
-  if (!current) return null;
+  const front = reverseMode ? current.card.definition : current.card.term;
+  const back = reverseMode ? current.card.term : current.card.definition;
+  const frontLabel = reverseMode ? 'Definition' : 'Term';
+  const backLabel = reverseMode ? 'Term' : 'Definition';
 
   return (
     <motion.div
@@ -454,139 +318,80 @@ if (phase === 'results') {
       transition={{ duration: reduceMotion ? 0.15 : 0.3 }}
       className="fixed inset-0 z-50 bg-[var(--surface-page)] flex flex-col text-[var(--text-primary)]"
     >
-      {/* ── Header bar ── */}
-      <div className="shrink-0 flex items-center justify-between px-6 py-4 bg-[var(--surface-page)]">
+      <div className="shrink-0 flex items-center justify-between px-6 py-4 bg-[var(--surface-page)] border-b border-[var(--border-hairline)]">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onExit}
-            aria-label="Exit study mode"
-            className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
-            title="Exit study mode (Esc)"
-          >
+          <button type="button" onClick={onExit} aria-label="Exit study mode" className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition" title="Exit study mode (Esc)">
             <X className="w-5 h-5" />
           </button>
           <div>
-            <p className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">
-              Study Mode
-            </p>
+            <p className="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wider">Study Mode</p>
             <p className="text-sm font-bold text-[var(--text-primary)] leading-tight">{deckTitle}</p>
           </div>
         </div>
 
-        {/* Progress */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <button type="button" onClick={() => setReverseMode((v) => !v)}
+            className={`hidden sm:inline-flex items-center gap-2 h-8 px-3 rounded-full text-xs transition ${reverseMode ? 'bg-[var(--surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'}`}
+            aria-pressed={reverseMode} title="Reverse front/back">
+            <Shuffle className="w-3.5 h-3.5" /> {reverseMode ? 'Def → Term' : 'Term → Def'}
+          </button>
           <div className="hidden sm:flex flex-col items-end gap-1">
-            <span className="text-xs text-[var(--text-secondary)]">
-              {masteredCount} / {totalCards} mastered
-            </span>
-            <div
-              role="progressbar"
-              aria-label="Study progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progressPct}
-              className="w-40 h-1.5 bg-[var(--progress-track)] rounded-full overflow-hidden"
-            >
-              <div
-                className="h-full transition-all duration-300"
-                style={{ width: `${progressPct}%`, background: 'var(--gradient-gold)' }}
-              />
+            <span className="text-xs text-[var(--text-secondary)]">{masteredCount} / {totalCards} mastered</span>
+            <div role="progressbar" aria-label="Study progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} className="w-40 h-1.5 bg-[var(--progress-track)] rounded-full overflow-hidden">
+              <div className="h-full transition-all duration-300" style={{ width: `${progressPct}%`, background: 'var(--gradient-gold)' }} />
             </div>
           </div>
-          <span className="text-xs font-bold text-[var(--text-tertiary)] bg-[var(--surface-sunken)] px-2.5 py-1 rounded-full">
-            Pass {passNumber}
-          </span>
+          <span className="text-xs font-bold text-[var(--text-tertiary)] bg-[var(--surface-sunken)] px-2.5 py-1 rounded-full">Pass {passNumber}</span>
         </div>
       </div>
 
-      {/* ── Card stage ── */}
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6">
-        {/* Remaining badge */}
-        <p className="text-xs text-[var(--text-tertiary)]">
-          {remaining} card{remaining !== 1 ? 's' : ''} remaining this pass
-        </p>
+        <p className="text-xs text-[var(--text-tertiary)]">{remaining} card{remaining !== 1 ? 's' : ''} remaining this pass</p>
 
-        {/* The card */}
-        <div
-          className={`relative w-full max-w-2xl min-h-72 rounded-3xl border border-[var(--border-card)] flex flex-col justify-between p-10 transition-all duration-200 select-none
-            ${isFlipped
-              ? ''
-              : 'hover:brightness-110'
-            }`}
-          style={{ background: isFlipped ? 'var(--gradient-card-back)' : 'var(--gradient-card-front)' }}
-        >
-          {/* Full-card reveal target, separate from the action buttons */}
-          <button
-            ref={cardControlRef}
-            type="button"
-            onClick={() => !isFlipped && dispatch({ type: 'FLIP' })}
-            aria-label={isFlipped ? 'Definition revealed' : 'Reveal definition'}
-            aria-pressed={isFlipped}
-            className={`absolute inset-0 z-0 w-full h-full rounded-3xl bg-transparent ${
-              isFlipped ? 'cursor-default' : 'cursor-pointer'
-            }`}
-          />
+        <div className={`relative w-full max-w-2xl min-h-72 rounded-3xl border border-[var(--border-card)] flex flex-col justify-between p-10 transition-all duration-200 select-none ${isFlipped ? '' : 'hover:brightness-110'}`}
+          style={{ background: isFlipped ? 'var(--gradient-card-back)' : 'var(--gradient-card-front)' }}>
+          <button ref={cardControlRef} type="button" onClick={() => !isFlipped && dispatch({ type: 'FLIP' })}
+            aria-label={isFlipped ? 'Answer revealed' : 'Reveal answer'} aria-pressed={isFlipped}
+            className={`absolute inset-0 z-0 w-full h-full rounded-3xl bg-transparent ${isFlipped ? 'cursor-default' : 'cursor-pointer'}`} />
 
-          {/* Label */}
           <span className="relative z-10 pointer-events-none text-xs font-bold uppercase tracking-widest text-[var(--text-tertiary)]">
-            {isFlipped ? 'Definition' : 'Term'}
+            {isFlipped ? backLabel : frontLabel}
           </span>
 
-          {/* Content */}
           <div className="relative z-10 pointer-events-none flex-1 flex items-center justify-center py-8">
-            <p
-              aria-live="polite"
-              className={`text-center transition-all duration-150 ${isFlipped
-                ? 'text-xl sm:text-2xl font-normal text-[var(--text-primary)] leading-relaxed'
-                : 'text-2xl sm:text-4xl font-bold text-[var(--text-primary)]'
-                }`}
-            >
-              {isFlipped ? current.card.definition : current.card.term}
+            <p aria-live="polite" className={`text-center transition-all duration-150 ${isFlipped ? 'text-xl sm:text-2xl font-normal text-[var(--text-primary)] leading-relaxed' : 'text-2xl sm:text-4xl font-bold text-[var(--text-primary)]'}`}>
+              {isFlipped ? back : front}
             </p>
           </div>
 
-          {/* Flip hint */}
           {!isFlipped && (
             <div className="relative z-10 pointer-events-none flex items-center justify-center gap-1.5 text-xs text-[var(--text-tertiary)]">
-              <RotateCcw className="w-3.5 h-3.5" />
+              <Eye className="w-3.5 h-3.5" />
               <span>Reveal</span>
             </div>
           )}
         </div>
 
-        {/* ── Action buttons (shown after flip) ── */}
         {isFlipped ? (
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'STILL_LEARNING' })}
+            <button type="button" onClick={() => dispatch({ type: 'STILL_LEARNING' })}
               className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-[var(--text-on-oxblood)] font-bold text-sm transition hover:brightness-95"
-              style={{ background: 'var(--gradient-oxblood)' }}
-            >
-              <XCircle className="w-5 h-5" />
-              Still learning
-              <span className="ml-1 text-[10px] text-[var(--text-on-oxblood)] font-normal">← 2</span>
+              style={{ background: 'var(--gradient-oxblood)' }}>
+              <XCircle className="w-5 h-5" /> Still learning <span className="ml-1 text-[10px] text-[var(--text-on-oxblood)] font-normal">← 2</span>
             </button>
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'KNOW_IT' })}
+            <button type="button" onClick={() => dispatch({ type: 'KNOW_IT' })}
               className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl text-[var(--text-on-success)] font-bold text-sm transition hover:brightness-105"
-              style={{ background: 'var(--gradient-sage)' }}
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              Know it
-              <span className="ml-1 text-[10px] text-[var(--text-on-success)] font-normal">→ 1</span>
+              style={{ background: 'var(--gradient-sage)' }}>
+              <CheckCircle2 className="w-5 h-5" /> Know it <span className="ml-1 text-[10px] text-[var(--text-on-success)] font-normal">→ 1</span>
             </button>
           </div>
         ) : (
-          <div className="h-14" /> /* spacer so layout doesn't jump */
+          <div className="h-14" />
         )}
 
-        {/* Keyboard hint */}
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-tertiary)]">
           <Keyboard className="w-3.5 h-3.5" />
-          <span>Space flip &nbsp;·&nbsp; 1 known &nbsp;·&nbsp; 2 learning &nbsp;·&nbsp; Esc exit</span>
+          <span>Space reveal &nbsp;·&nbsp; 1 known &nbsp;·&nbsp; 2 learning &nbsp;·&nbsp; R restart &nbsp;·&nbsp; Esc exit</span>
         </div>
       </div>
     </motion.div>

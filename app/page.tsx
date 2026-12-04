@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, ChevronsRight } from 'lucide-react';
+import { HelpCircle, ChevronsRight, Pencil, Download, Copy, Pin, Star } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ActiveNav,
@@ -23,11 +23,13 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import StudyMode from '../components/StudyMode';
 import CommandPalette, { PaletteAction } from '../components/CommandPalette';
 import EerieAmbience from '../components/EerieAmbience';
-import GrimoireLoader from '../components/GrimoireLoader';
-import ScarLayer from '../components/ScarLayer';
+import HorrorIntro from '../components/HorrorIntro';
+import HorrorCorruption from '../components/HorrorCorruption';
+import RandomImageFlash from '../components/RandomImageFlash';
 
 type Modal =
   | { kind: 'createDeck' }
+  | { kind: 'editDeck'; deck: FlashcardDeck }
   | { kind: 'addCard'; deckId: string; deckTitle: string }
   | { kind: 'editCard'; deckId: string; card: Flashcard }
   | { kind: 'deleteDeck'; deckId: string; deckTitle: string; cardCount: number }
@@ -43,10 +45,12 @@ const SIDEBAR_LS_KEY = 'grimoire:sidebarOpen';
 
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: '←  →', label: 'Browse cards' },
-  { keys: 'F', label: 'Flip card' },
+  { keys: 'F / Space', label: 'Flip card' },
   { keys: 'S', label: 'Start study session' },
   { keys: 'N', label: 'Add cards' },
   { keys: 'Ctrl K', label: 'Command palette' },
+  { keys: 'Ctrl Shift H', label: 'Color shift' },
+  { keys: 'Esc', label: 'Stabilize / close' },
 ];
 
 function shuffleIds(ids: string[]): string[] {
@@ -65,12 +69,19 @@ export default function GrimoireApp() {
     dataWarning,
     saveError,
     createDeck,
+    duplicateDeck,
+    clearCards,
+    unstarAll,
     deleteDeck,
     recordStudySession,
     addCards,
     updateCard,
     deleteCard,
     toggleStar,
+    updateDeckMeta,
+    togglePin,
+    resetDeckProgress,
+    importDecks,
   } = useDecks();
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
@@ -84,6 +95,30 @@ export default function GrimoireApp() {
     return true;
   });
   const [activeNav, setActiveNav] = useState<ActiveNav>('flashcards');
+  const [shifted, setShifted] = useState(false);
+
+  // ── Color shifting mechanism (horror, but functional) ──────────────────
+  // Manual toggle: button or Ctrl+Shift+H. Esc always stabilizes.
+  // Horror systems can also request a shift via the `grimoire:shift` event.
+  useEffect(() => {
+    const onShiftEvent = () => setShifted((s) => !s);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShifted(false);
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const typing = !!target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]');
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setShifted((s) => !s);
+      }
+    };
+    window.addEventListener('grimoire:shift', onShiftEvent as EventListener);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('grimoire:shift', onShiftEvent as EventListener);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   // Persist sidebar collapsed/expanded across visits
   useEffect(() => {
@@ -93,6 +128,8 @@ export default function GrimoireApp() {
       // ignore
     }
   }, [sidebarOpen]);
+
+  // ── Sudden shift: normal modern ↔ old worn UI (colors + alignment only) ──
   const [selectedDeckId, setSelectedDeckId] = useState<string>('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [cardOrder, setCardOrder] = useState<string[] | null>(null);
@@ -100,6 +137,7 @@ export default function GrimoireApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [modal, setModal] = useState<Modal | null>(null);
   const [studyDeckId, setStudyDeckId] = useState<string | null>(null);
+  const [studyStarredOnly, setStudyStarredOnly] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loaderDone, setLoaderDone] = useState(false);
@@ -353,41 +391,91 @@ export default function GrimoireApp() {
 
   const openCreateDeck = useCallback(() => setModal({ kind: 'createDeck' }), []);
 
+  const downloadJson = (filename: string, data: unknown) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportAll = useCallback(() => {
+    downloadJson('grimoire-decks.json', { version: 1, exportedAt: new Date().toISOString(), decks });
+  }, [decks]);
+
+  const handleExportDeck = useCallback((deckId: string) => {
+    const deck = decks.find((d) => d.id === deckId);
+    if (!deck) return;
+    const safe = deck.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'deck';
+    downloadJson(`${safe}.grimoire.json`, { version: 1, exportedAt: new Date().toISOString(), decks: [deck] });
+  }, [decks]);
+
+  const handleImportFile = useCallback(async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const payload = Array.isArray(parsed) ? parsed : (parsed?.decks ?? parsed);
+      const result = importDecks(payload);
+      if (result.error) window.alert(result.error);
+      else window.alert(`Imported ${result.imported} deck${result.imported === 1 ? '' : 's'}.`);
+    } catch {
+      window.alert('Could not import that file. Make sure it is a valid Grimoire JSON export.');
+    }
+  }, [importDecks]);
+
   const paletteActions = useMemo<PaletteAction[]>(() => {
     const actions: PaletteAction[] = [
       { id: 'create', label: 'Create new deck', hint: 'New flashcard deck', icon: 'create', run: openCreateDeck },
+      { id: 'export-all', label: 'Export all decks', hint: 'Download JSON backup', icon: 'library', run: handleExportAll },
     ];
 
-    if (activeDeck && activeDeck.cards.length > 0) {
-      actions.push({
-        id: 'study',
-        label: 'Study current deck',
-        hint: activeDeck.title,
-        icon: 'study',
-        run: () => setStudyDeckId(activeDeck.id),
-      });
+    if (activeDeck) {
+      if (activeDeck.cards.length > 0) {
+        actions.push({
+          id: 'study',
+          label: 'Study current deck',
+          hint: activeDeck.title,
+          icon: 'study',
+          run: () => { setStudyStarredOnly(false); setStudyDeckId(activeDeck.id); },
+        });
+        const starred = activeDeck.cards.filter((c) => c.starred).length;
+        if (starred > 0) {
+          actions.push({
+            id: 'study-starred',
+            label: 'Study starred cards',
+            hint: `${starred} starred in ${activeDeck.title}`,
+            icon: 'study',
+            run: () => { setStudyStarredOnly(true); setStudyDeckId(activeDeck.id); },
+          });
+        }
+      }
+      actions.push(
+        { id: 'add-card', label: 'Add cards to current deck', hint: activeDeck.title, icon: 'create', run: () => setModal({ kind: 'addCard', deckId: activeDeck.id, deckTitle: activeDeck.title }) },
+        { id: 'edit-deck', label: 'Edit current deck', hint: activeDeck.title, icon: 'flashcards', run: () => setModal({ kind: 'editDeck', deck: activeDeck }) },
+        { id: 'duplicate-deck', label: 'Duplicate current deck', hint: activeDeck.title, icon: 'create', run: () => duplicateDeck(activeDeck.id) },
+        { id: 'export-deck', label: 'Export current deck', hint: activeDeck.title, icon: 'library', run: () => handleExportDeck(activeDeck.id) },
+      );
     }
 
     actions.push(
+      { id: 'shift', label: shifted ? 'Stabilize colors' : 'Shift colors', hint: 'Horror color shifting mechanism', icon: 'home', run: () => setShifted((s) => !s) },
       { id: 'home', label: 'Go to Home', icon: 'home', run: () => setActiveNav('home') },
       { id: 'library', label: 'Go to Library', icon: 'library', run: () => setActiveNav('library') },
-      {
-        id: 'flashcards',
-        label: 'Open flashcards',
-        icon: 'flashcards',
-        run: () => setActiveNav('flashcards'),
-      }
+      { id: 'flashcards', label: 'Open flashcards', icon: 'flashcards', run: () => setActiveNav('flashcards') },
     );
 
     return actions;
-  }, [activeDeck, openCreateDeck]);
+  }, [activeDeck, openCreateDeck, handleExportAll, handleExportDeck, duplicateDeck, shifted]);
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredDecks = normalizedSearchQuery
     ? decks.filter(
         (d) =>
           d.title.toLowerCase().includes(normalizedSearchQuery) ||
-          d.category.toLowerCase().includes(normalizedSearchQuery)
+          d.category.toLowerCase().includes(normalizedSearchQuery) ||
+          (d.description ?? '').toLowerCase().includes(normalizedSearchQuery)
       )
     : decks;
 
@@ -395,16 +483,22 @@ export default function GrimoireApp() {
     <>
       <MotionConfig reducedMotion="user">
         {!hydrated || !loaderDone ? (
-          <GrimoireLoader onDone={() => setLoaderDone(true)} />
+          <HorrorIntro onDone={() => setLoaderDone(true)} />
         ) : (
-          <div id="scar-wrapper" className="h-screen flex flex-col bg-[var(--surface-page)] text-[var(--text-primary)] overflow-hidden">
-      <ScarLayer />
+          <HorrorCorruption>
+            <div
+              data-shifted={shifted}
+              className="h-screen flex flex-col overflow-hidden transition-colors duration-150"
+            >
       <TopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onBrandClick={() => setActiveNav('home')}
         onCreateDeck={openCreateDeck}
-        onOpenPalette={() => setPaletteOpen(true)}
+        onExport={handleExportAll}
+        onImport={handleImportFile}
+        shifted={shifted}
+        onToggleShift={() => setShifted((s) => !s)}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -418,6 +512,7 @@ export default function GrimoireApp() {
               selectedDeckId={resolvedDeckId}
               onSelectDeck={handleSelectDeck}
               onDeleteDeck={requestDeleteDeck}
+              onDuplicateDeck={duplicateDeck}
               onToggleSidebar={toggleSidebar}
             />
           ) : (
@@ -461,38 +556,59 @@ export default function GrimoireApp() {
             )}
             {activeNav === 'flashcards' && activeDeck ? (
               <div className="space-y-12">
-                {/* Header — 32px above next section */}
-                <header className="flex items-center justify-between gap-6">
-                  <div className="min-w-0">
-                    <h1
-                      ref={deckHeadingRef}
-                      tabIndex={-1}
-                      className="gothic text-[30px] text-[var(--text-primary)] leading-tight truncate"
-                    >
-                      {activeDeck.title}
-                    </h1>
+                {/* Header */}
+                <header className={`flex flex-col gap-5 ${shifted ? 'shift-header' : ''}`}>
+                  <div className="flex items-start justify-between gap-6">
+                    <div className="min-w-0">
+                      <p className="text-[10px] tracking-[0.3em] text-[var(--text-tertiary)] uppercase mb-2 flex items-center gap-2">
+                        <span>{activeDeck.category}</span>
+                        {activeDeck.pinned && <span className="inline-flex items-center gap-1 text-[var(--gold)]"><Pin className="w-3 h-3" /> pinned</span>}
+                      </p>
+                      <h1
+                        ref={deckHeadingRef}
+                        tabIndex={-1}
+                        className={`gothic text-[34px] text-[var(--text-primary)] leading-tight truncate ${shifted ? 'shift-text-left' : ''}`}
+                      >
+                        {activeDeck.title}
+                      </h1>
+                      {activeDeck.description && (
+                        <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-2xl">{activeDeck.description}</p>
+                      )}
+                      <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+                        {activeDeck.cards.length} card{activeDeck.cards.length === 1 ? '' : 's'} · {activeDeck.cards.filter((c) => c.mastery === 'mastered').length} mastered · {activeDeck.cards.filter((c) => c.starred).length} starred
+                      </p>
+                    </div>
+                    <div className={`flex items-center gap-2 shrink-0 flex-wrap justify-end ${shifted ? 'shift-controls' : ''}`}>
+                      <button onClick={() => setModal({ kind: 'editDeck', deck: activeDeck })} className="h-9 px-3 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center gap-2" title="Edit deck">
+                        <Pencil className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Edit</span>
+                      </button>
+                      <button onClick={() => handleExportDeck(activeDeck.id)} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Export deck" aria-label="Export deck">
+                        <Download className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => { duplicateDeck(activeDeck.id); }} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Duplicate deck" aria-label="Duplicate deck">
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => togglePin(activeDeck.id)} className={`h-9 w-9 rounded-full transition flex items-center justify-center ${activeDeck.pinned ? 'text-[var(--gold)] bg-[var(--surface-active)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'}`} title={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-label={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-pressed={activeDeck.pinned}>
+                        <Pin className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <button
-                      onClick={() =>
-                        setModal({
-                          kind: 'addCard',
-                          deckId: activeDeck.id,
-                          deckTitle: activeDeck.title,
-                        })
-                      }
-                      className="h-10 px-4 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-full transition"
-                    >
-                      Add
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <button onClick={() => setModal({ kind: 'addCard', deckId: activeDeck.id, deckTitle: activeDeck.title })} className="h-10 px-4 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-full transition border border-[var(--border-subtle)]">
+                      Add cards
                     </button>
                     {activeDeck.cards.length > 0 && (
-                      <button
-                        onClick={() => setStudyDeckId(activeDeck.id)}
-                        disabled={activeDeck.cards.length === 0}
-                        className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition disabled:bg-[var(--surface-disabled)] disabled:text-[var(--text-disabled)] disabled:cursor-not-allowed"
-                      >
-                        Study
-                      </button>
+                      <>
+                        <button onClick={() => { setStudyStarredOnly(false); setStudyDeckId(activeDeck.id); }} className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition">
+                          Study
+                        </button>
+                        {activeDeck.cards.some((c) => c.starred) && (
+                          <button onClick={() => { setStudyStarredOnly(true); setStudyDeckId(activeDeck.id); }} className="h-10 px-4 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition border border-[var(--border-subtle)] flex items-center gap-2" title="Study only starred cards">
+                            <Star className="w-3.5 h-3.5 text-[var(--gold)]" /> Study starred
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </header>
@@ -540,6 +656,9 @@ export default function GrimoireApp() {
                     setModal({ kind: 'editCard', deckId: activeDeck.id, card })
                   }
                   onDeleteCard={requestDeleteCard}
+                  onUnstarAll={() => unstarAll(activeDeck.id)}
+                  onClearCards={() => clearCards(activeDeck.id)}
+                  onResetProgress={() => resetDeckProgress(activeDeck.id)}
                 />
 
                 {/* Footer — help behind a "?" */}
@@ -601,6 +720,9 @@ export default function GrimoireApp() {
                   requestAnimationFrame(() => deckHeadingRef.current?.focus());
                 }}
                 onDeleteDeck={requestDeleteDeck}
+                onDuplicateDeck={(id) => { duplicateDeck(id); }}
+                onTogglePin={togglePin}
+                onExportDeck={handleExportDeck}
               />
             )}
           </div>
@@ -613,6 +735,16 @@ export default function GrimoireApp() {
           <CreateDeckModal
             onClose={() => setModal(null)}
             onCreateDeck={handleCreateDeck}
+          />
+        )}
+        {modal?.kind === 'editDeck' && (
+          <CreateDeckModal
+            initial={modal.deck}
+            onClose={() => setModal(null)}
+            onCreateDeck={handleCreateDeck}
+            onSaveDeck={(deckId, patch) => {
+              updateDeckMeta(deckId, patch);
+            }}
           />
         )}
         {modal?.kind === 'addCard' && (
@@ -674,24 +806,29 @@ export default function GrimoireApp() {
       <AnimatePresence>
         {studyDeckId && (() => {
           const deck = decks.find((d) => d.id === studyDeckId);
-          if (!deck || deck.cards.length === 0) return null;
+          if (!deck) return null;
+          const cardsForStudy = studyStarredOnly ? deck.cards.filter((c) => c.starred) : deck.cards;
+          if (cardsForStudy.length === 0 && !studyStarredOnly) return null;
           return (
             <StudyMode
-              key={studyDeckId}
+              key={`${studyDeckId}-${studyStarredOnly ? 'starred' : 'all'}`}
               deckTitle={deck.title}
               cards={deck.cards}
-              onExit={() => setStudyDeckId(null)}
+              starredOnly={studyStarredOnly}
+              onExit={() => { setStudyDeckId(null); setStudyStarredOnly(false); }}
               onComplete={handleStudyComplete}
             />
           );
         })()}
       </AnimatePresence>
           </div>
+          </HorrorCorruption>
         )}
       </MotionConfig>
 
       {/* Mounted once across the loader/main-view swap so ambience survives. */}
       <EerieAmbience />
+      <RandomImageFlash />
     </>
   );
 }

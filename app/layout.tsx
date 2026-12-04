@@ -21,9 +21,8 @@ const unifrakturMaguntia = UnifrakturMaguntia({
 });
 
 export const metadata: Metadata = {
-  title: "Grimoire",
-  icons: "",
-  description: "just an app",
+  title: "Grimoire — AI Flashcards",
+  description: "A next-generation AI flashcard app for smarter studying.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

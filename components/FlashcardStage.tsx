@@ -17,6 +17,12 @@ interface FlashcardStageProps {
   onToggleStar: (cardId: string) => void;
 }
 
+const MASTERY: Record<string, { label: string; className: string }> = {
+  new: { label: 'New', className: 'text-[var(--text-tertiary)]' },
+  learning: { label: 'Learning', className: 'text-[var(--oxblood)]' },
+  mastered: { label: 'Mastered', className: 'text-[var(--gold)]' },
+};
+
 export default function FlashcardStage({
   currentCard,
   currentIndex,
@@ -78,6 +84,13 @@ export default function FlashcardStage({
               Flip
             </span>
           )}
+        </div>
+
+        {/* Mastery badge */}
+        <div className="absolute bottom-4 left-4 z-20 pointer-events-none">
+          <span className={`text-[10px] uppercase tracking-[0.2em] ${MASTERY[currentCard.mastery ?? 'new'].className}`}>
+            {MASTERY[currentCard.mastery ?? 'new'].label}
+          </span>
         </div>
 
         {/* Corner icons — 16px, 16px from corners, quiet until hover */}

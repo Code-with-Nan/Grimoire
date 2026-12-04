@@ -117,6 +117,20 @@ function normalizeCard(rawCard: UnknownRecord, usedIds: Set<string>): Normalized
     if (rawCard.starred !== undefined) changed = true;
   }
 
+  if (rawCard.mastery === 'new' || rawCard.mastery === 'learning' || rawCard.mastery === 'mastered') {
+    card.mastery = rawCard.mastery;
+  } else {
+    delete card.mastery;
+    if (rawCard.mastery !== undefined) changed = true;
+  }
+
+  if (typeof rawCard.lastReviewedAt === 'string' && Number.isFinite(Date.parse(rawCard.lastReviewedAt))) {
+    card.lastReviewedAt = rawCard.lastReviewedAt;
+  } else {
+    delete card.lastReviewedAt;
+    if (rawCard.lastReviewedAt !== undefined) changed = true;
+  }
+
   return { card, changed };
 }
 
@@ -213,6 +227,15 @@ function normalizeDeck(
     changed = true;
   }
 
+  let description: string | undefined;
+  if (rawDeck.description !== undefined) {
+    if (typeof rawDeck.description === 'string' && rawDeck.description.trim() !== '') {
+      description = rawDeck.description;
+    } else {
+      changed = true;
+    }
+  }
+
   let lastStudied = 'Never';
   if (typeof rawDeck.lastStudied === 'string' && rawDeck.lastStudied.trim() !== '') {
     lastStudied = rawDeck.lastStudied;
@@ -227,6 +250,15 @@ function normalizeDeck(
       Number.isFinite(Date.parse(rawDeck.lastStudiedAt))
     ) {
       lastStudiedAt = rawDeck.lastStudiedAt;
+    } else {
+      changed = true;
+    }
+  }
+
+  let pinned = false;
+  if (rawDeck.pinned !== undefined) {
+    if (typeof rawDeck.pinned === 'boolean') {
+      pinned = rawDeck.pinned;
     } else {
       changed = true;
     }
@@ -280,11 +312,19 @@ function normalizeDeck(
     cards,
   } as FlashcardDeck;
 
+  if (description !== undefined) {
+    deck.description = description;
+  } else {
+    delete deck.description;
+  }
+
   if (lastStudiedAt !== undefined) {
     deck.lastStudiedAt = lastStudiedAt;
   } else {
     delete deck.lastStudiedAt;
   }
+
+  deck.pinned = pinned;
 
   if (studyHistory !== undefined) {
     deck.studyHistory = studyHistory;
@@ -445,13 +485,19 @@ export function useDecks() {
   }, []);
 
   const updateDeckMeta = useCallback(
-    (deckId: string, patch: Partial<Pick<FlashcardDeck, 'title' | 'category'>>) => {
+    (deckId: string, patch: Partial<Pick<FlashcardDeck, 'title' | 'category' | 'description' | 'pinned'>>) => {
       setDecks((prev) =>
         prev.map((d) => (d.id === deckId ? { ...d, ...patch } : d))
       );
     },
     []
   );
+
+  const togglePin = useCallback((deckId: string) => {
+    setDecks((prev) =>
+      prev.map((d) => (d.id === deckId ? { ...d, pinned: !d.pinned } : d))
+    );
+  }, []);
 
   const recordStudySession = useCallback(
     (deckId: string, result: StudySessionResult) => {
@@ -461,24 +507,114 @@ export function useDecks() {
       const session: StudySession = {
         id: createUniqueId('session'),
         completedAt,
-        ...result,
+        totalCards: result.totalCards,
+        mastered: result.mastered,
+        lost: result.lost,
+        passes: result.passes,
       };
 
+      const mastered = new Set(result.masteredCardIds ?? []);
+      const lost = new Set(result.lostCardIds ?? []);
+
       setDecks((prev) =>
-        prev.map((d) =>
-          d.id === deckId
-            ? {
-                ...d,
-                lastStudied: 'Just now',
-                lastStudiedAt: completedAt,
-                studyHistory: [...(d.studyHistory ?? []), session],
-              }
-            : d
-        )
+        prev.map((d) => {
+          if (d.id !== deckId) return d;
+          const cards = d.cards.map((c) => {
+            if (mastered.has(c.id)) {
+              return { ...c, mastery: 'mastered' as const, lastReviewedAt: completedAt };
+            }
+            if (lost.has(c.id)) {
+              return { ...c, mastery: 'learning' as const, lastReviewedAt: completedAt };
+            }
+            return c;
+          });
+          return {
+            ...d,
+            cards,
+            lastStudied: 'Just now',
+            lastStudiedAt: completedAt,
+            studyHistory: [...(d.studyHistory ?? []), session],
+          };
+        })
       );
     },
     []
   );
+
+  const duplicateDeck = useCallback((deckId: string) => {
+    setDecks((prev) => {
+      const src = prev.find((d) => d.id === deckId);
+      if (!src) return prev;
+      const copy: FlashcardDeck = {
+        ...src,
+        id: `deck-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title: `${src.title} copy`,
+        cards: src.cards.map((c) => ({ ...c, id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` })),
+        cardCount: src.cards.length,
+      };
+      return [copy, ...prev];
+    });
+  }, []);
+
+  const clearCards = useCallback((deckId: string) => {
+    setDecks((prev) =>
+      prev.map((d) => (d.id === deckId ? { ...d, cards: [], cardCount: 0 } : d))
+    );
+  }, []);
+
+  const unstarAll = useCallback((deckId: string) => {
+    setDecks((prev) =>
+      prev.map((d) =>
+        d.id !== deckId ? d : { ...d, cards: d.cards.map((c) => ({ ...c, starred: false })) }
+      )
+    );
+  }, []);
+
+  const reorderCards = useCallback((deckId: string, fromIndex: number, toIndex: number) => {
+    setDecks((prev) =>
+      prev.map((d) => {
+        if (d.id !== deckId) return d;
+        if (fromIndex < 0 || fromIndex >= d.cards.length || toIndex < 0 || toIndex >= d.cards.length) return d;
+        const cards = [...d.cards];
+        const [moved] = cards.splice(fromIndex, 1);
+        cards.splice(toIndex, 0, moved);
+        return { ...d, cards };
+      })
+    );
+  }, []);
+
+  const resetDeckProgress = useCallback((deckId: string) => {
+    setDecks((prev) =>
+      prev.map((d) => {
+        if (d.id !== deckId) return d;
+        return {
+          ...d,
+          cards: d.cards.map((c) => ({ ...c, mastery: 'new' as const, lastReviewedAt: undefined })),
+          studyHistory: [],
+        };
+      })
+    );
+  }, []);
+
+  const importDecks = useCallback((incoming: unknown): { imported: number; error?: string } => {
+    const sanitized = sanitizeDecks(Array.isArray(incoming) ? incoming : [incoming]);
+    if (!sanitized || sanitized.decks.length === 0) {
+      return { imported: 0, error: 'No valid decks found in the file.' };
+    }
+    // Assign fresh IDs to avoid collisions.
+    const fresh = sanitized.decks.map((d) => {
+      const newId = createUniqueId('deck');
+      const usedCardIds = new Set<string>();
+      const cards = d.cards.map((c) => {
+        const cid = createUniqueId('card', (x) => usedCardIds.has(x));
+        usedCardIds.add(cid);
+        return { ...c, id: cid };
+      });
+      return { ...d, id: newId, cards, cardCount: cards.length };
+    });
+    setDecks((prev) => [...fresh, ...prev]);
+    return { imported: fresh.length };
+  }, []);
 
   // --- Card operations ---
 
@@ -572,8 +708,15 @@ export function useDecks() {
     saveError,
     createDeck,
     deleteDeck,
+    duplicateDeck,
+    clearCards,
+    unstarAll,
     updateDeckMeta,
+    togglePin,
     recordStudySession,
+    reorderCards,
+    resetDeckProgress,
+    importDecks,
     addCard,
     addCards,
     updateCard,

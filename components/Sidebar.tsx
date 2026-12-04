@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, FolderOpen, Layers, Trash2, ChevronsLeft } from 'lucide-react';
+import { Home, FolderOpen, Layers, Trash2, ChevronsLeft, Copy, Pin } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { ActiveNav, FlashcardDeck } from '../data/types';
@@ -12,6 +12,7 @@ interface SidebarProps {
   selectedDeckId: string;
   onSelectDeck: (deckId: string) => void;
   onDeleteDeck: (deckId: string) => void;
+  onDuplicateDeck?: (deckId: string) => void;
   onToggleSidebar: () => void;
 }
 
@@ -50,6 +51,7 @@ export default function Sidebar({
   selectedDeckId,
   onSelectDeck,
   onDeleteDeck,
+  onDuplicateDeck,
   onToggleSidebar,
 }: SidebarProps) {
   return (
@@ -80,26 +82,26 @@ export default function Sidebar({
           active={activeNav === 'home'}
           onClick={() => onNavChange('home')}
           icon={<Home className="w-4 h-4" />}
-          label="Home"
+          label="Records"
         />
         <NavButton
           active={activeNav === 'library'}
           onClick={() => onNavChange('library')}
           icon={<FolderOpen className="w-4 h-4" />}
-          label="Library"
+          label="Archive"
         />
         <NavButton
           active={activeNav === 'flashcards'}
           onClick={() => onNavChange('flashcards')}
           icon={<Layers className="w-4 h-4" />}
-          label="Flashcards"
+          label="Protocols"
         />
       </nav>
 
       {/* Deck list */}
       <div className="mt-8 pt-4 border-t border-[var(--border-hairline)]">
         <p className="px-3 mb-2 text-[11px] uppercase tracking-widest text-[var(--text-tertiary)]">
-          Decks
+          Subjects
         </p>
         <div className="space-y-0.5">
           {decks.map((deck) => {
@@ -115,11 +117,12 @@ export default function Sidebar({
                   type="button"
                   onClick={() => onSelectDeck(deck.id)}
                   aria-current={selected ? 'true' : undefined}
-                  className={`flex-1 min-w-0 text-left px-3 py-1.5 text-sm truncate transition ${
+                  className={`flex-1 min-w-0 text-left px-3 py-1.5 text-sm truncate transition flex items-center gap-2 ${
                     selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {deck.title}
+                  {deck.pinned && <Pin className="w-3 h-3 text-[var(--gold)] shrink-0" />}
+                  <span className="truncate">{deck.title}</span>
                 </button>
                 <span
                   className={`text-xs tabular-nums shrink-0 mr-2 ${
@@ -128,6 +131,17 @@ export default function Sidebar({
                 >
                   {deck.cards.length}
                 </span>
+                {onDuplicateDeck && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onDuplicateDeck(deck.id); }}
+                    aria-label={`Duplicate deck ${deck.title}`}
+                    className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 reveal-on-touch transition shrink-0"
+                    title="Duplicate deck"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onDeleteDeck(deck.id)}
