@@ -713,3 +713,35 @@ body {
   .animate-soviet-photo-flash,
   .animate-soviet-boot { animation: none !important; opacity: 1; }
 }
+/* ── Gradual horror escalation (visual only, non-blocking) ── */
+@keyframes horror-jitter {
+  0%,100% { transform: translate(0,0) skew(0deg); }
+  20% { transform: translate(-1px, 0.5px) skew(-0.1deg); }
+  40% { transform: translate(1px, -0.5px) skew(0.1deg); }
+  60% { transform: translate(-0.5px, 1px); }
+  80% { transform: translate(0.5px, -1px); }
+}
+@keyframes horror-flicker-hard {
+  0%, 92%, 100% { opacity: 1; filter: none; }
+  93% { opacity: 0.82; filter: saturate(0.2) contrast(1.3); }
+  94% { opacity: 1; filter: none; }
+  96% { opacity: 0.75; filter: blur(0.5px) contrast(1.4); }
+  97% { opacity: 1; }
+}
+@keyframes horror-hue {
+  0%,100% { filter: none; }
+  50% { filter: hue-rotate(-8deg) saturate(0.8); }
+}
+.horror-mild { animation: horror-flicker-hard 12s infinite; }
+.horror-mid { animation: horror-flicker-hard 6s infinite; }
+.horror-mid main { animation: horror-jitter 8s infinite; }
+.horror-severe { animation: horror-flicker-hard 2.5s infinite; }
+.horror-severe main { animation: horror-jitter 0.35s infinite; }
+.horror-severe img, .horror-severe video { filter: saturate(0.1) contrast(1.2) brightness(0.85); transition: filter 1s; }
+
+/* level badge */
+.horror-level-badge {
+  position: fixed; bottom: 16px; left: 16px; z-index: 80;
+  font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.2em;
+  color: var(--text-tertiary); pointer-events: none; text-transform: uppercase;
+}

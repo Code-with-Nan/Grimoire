@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from 'react';
-import Image from 'next/image';
 
 const STORY_LINES_EN =
   "There was a classified research facility in Soviet Russia. People were secretly taken there and registered as test subjects for experiments involving nuclear substances. One of these subjects was a man named Grimoire, who was registered under the designation Object 19. He was administered several experimental drugs as part of a medical trial. The treatment was unsuccessful. Following the experiments, his bones began to soften and lose their structural integrity. They could no longer properly reconnect. He was subsequently transferred to an isolated room and kept there. This application was developed to help him retain and recover his memories. Its purpose was to preserve information about his identity and previous experiences. The application was later abandoned. The facility's records were no longer maintained, and the project was discontinued. At some point, an unknown individual obtained and leaked the application. The identity of this individual remains unknown. The leak was intentional. Someone released it. We do not know who. b. b. .b.b.";
@@ -24,9 +23,10 @@ export default function HorrorIntro({ onDone }: { onDone?: () => void }) {
       aria-label="Enter Grimoire"
       tabIndex={0}
     >
-      <div className="absolute inset-0 opacity-20">
-        <Image src="/grimoire-banner.png" alt="" fill className="object-cover grayscale contrast-125" priority />
-      </div>
+      {/* Atmospheric gradient backdrop — no external image dependency */}
+      <div className="absolute inset-0 opacity-30" style={{
+        background: 'radial-gradient(ellipse at 30% 40%, #3a1a1a 0%, transparent 60%), radial-gradient(ellipse at 70% 60%, #1a1a2e 0%, transparent 55%)',
+      }} />
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/85" />
 
       <div className="relative z-10 w-full max-w-[68ch] px-6 text-center">

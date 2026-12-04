@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HelpCircle, ChevronsRight, Pencil, Download, Copy, Pin, Star } from 'lucide-react';
@@ -26,6 +26,8 @@ import EerieAmbience from '../components/EerieAmbience';
 import HorrorIntro from '../components/HorrorIntro';
 import HorrorCorruption from '../components/HorrorCorruption';
 import RandomImageFlash from '../components/RandomImageFlash';
+import { useHorrorIntensity, intensityLabel } from '../hooks/useHorrorIntensity';
+import { STUDY_MODE_EVENT, INTENSITY_EVENT } from '../hooks/useEerieAmbience';
 
 type Modal =
   | { kind: 'createDeck' }
@@ -34,12 +36,12 @@ type Modal =
   | { kind: 'editCard'; deckId: string; card: Flashcard }
   | { kind: 'deleteDeck'; deckId: string; deckTitle: string; cardCount: number }
   | {
-      kind: 'deleteCard';
-      deckId: string;
-      deckTitle: string;
-      cardId: string;
-      cardTerm: string;
-    };
+    kind: 'deleteCard';
+    deckId: string;
+    deckTitle: string;
+    cardId: string;
+    cardTerm: string;
+  };
 
 const SIDEBAR_LS_KEY = 'grimoire:sidebarOpen';
 
@@ -70,7 +72,6 @@ export default function GrimoireApp() {
     saveError,
     createDeck,
     duplicateDeck,
-    clearCards,
     unstarAll,
     deleteDeck,
     recordStudySession,
@@ -141,6 +142,17 @@ export default function GrimoireApp() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loaderDone, setLoaderDone] = useState(false);
+  const { level, intensity } = useHorrorIntensity();
+
+  // Broadcast intensity to audio/visual systems.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(INTENSITY_EVENT, { detail: { value: intensity, level } }));
+  }, [intensity, level]);
+
+  // Tell ambience when study mode is active (Room486 distorted+reverbed in study).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(STUDY_MODE_EVENT, { detail: { active: !!studyDeckId } }));
+  }, [studyDeckId]);
   const deckHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const resolvedDeckId =
@@ -472,11 +484,11 @@ export default function GrimoireApp() {
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredDecks = normalizedSearchQuery
     ? decks.filter(
-        (d) =>
-          d.title.toLowerCase().includes(normalizedSearchQuery) ||
-          d.category.toLowerCase().includes(normalizedSearchQuery) ||
-          (d.description ?? '').toLowerCase().includes(normalizedSearchQuery)
-      )
+      (d) =>
+        d.title.toLowerCase().includes(normalizedSearchQuery) ||
+        d.category.toLowerCase().includes(normalizedSearchQuery) ||
+        (d.description ?? '').toLowerCase().includes(normalizedSearchQuery)
+    )
     : decks;
 
   return (
@@ -485,350 +497,354 @@ export default function GrimoireApp() {
         {!hydrated || !loaderDone ? (
           <HorrorIntro onDone={() => setLoaderDone(true)} />
         ) : (
-          <HorrorCorruption>
+          <HorrorCorruption intensity={intensity}>
             <div
               data-shifted={shifted}
-              className="h-screen flex flex-col overflow-hidden transition-colors duration-150"
+              data-horror-level={level}
+              className={"h-screen flex flex-col overflow-hidden transition-colors duration-150 " + (level >= 80 ? 'horror-severe' : level >= 40 ? 'horror-mid' : level >= 15 ? 'horror-mild' : '')}
             >
-      <TopBar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onBrandClick={() => setActiveNav('home')}
-        onCreateDeck={openCreateDeck}
-        onExport={handleExportAll}
-        onImport={handleImportFile}
-        shifted={shifted}
-        onToggleShift={() => setShifted((s) => !s)}
-      />
+              <TopBar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                onBrandClick={() => setActiveNav('home')}
+                onCreateDeck={openCreateDeck}
+                onExport={handleExportAll}
+                onImport={handleImportFile}
+                shifted={shifted}
+                onToggleShift={() => setShifted((s) => !s)}
+              />
 
-      <div className="flex flex-1 overflow-hidden">
-        <AnimatePresence mode="wait">
-          {sidebarOpen ? (
-            <Sidebar
-              key="sidebar"
-              activeNav={activeNav}
-              onNavChange={setActiveNav}
-              decks={decks}
-              selectedDeckId={resolvedDeckId}
-              onSelectDeck={handleSelectDeck}
-              onDeleteDeck={requestDeleteDeck}
-              onDuplicateDeck={duplicateDeck}
-              onToggleSidebar={toggleSidebar}
-            />
-          ) : (
-            <motion.button
-              key="reopen"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={toggleSidebar}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="shrink-0 w-10 my-8 self-start p-1 rounded-md bg-[var(--surface-sidebar)] border-r border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
-            >
-              <ChevronsRight className="w-4 h-4" />
-            </motion.button>
-          )}
-        </AnimatePresence>
+              <div className="flex flex-1 overflow-hidden">
+                <AnimatePresence mode="wait">
+                  {sidebarOpen ? (
+                    <Sidebar
+                      key="sidebar"
+                      activeNav={activeNav}
+                      onNavChange={setActiveNav}
+                      decks={decks}
+                      selectedDeckId={resolvedDeckId}
+                      onSelectDeck={handleSelectDeck}
+                      onDeleteDeck={requestDeleteDeck}
+                      onDuplicateDeck={duplicateDeck}
+                      onToggleSidebar={toggleSidebar}
+                    />
+                  ) : (
+                    <motion.button
+                      key="reopen"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={toggleSidebar}
+                      aria-label="Expand sidebar"
+                      title="Expand sidebar"
+                      className="shrink-0 w-10 my-8 self-start p-1 rounded-md bg-[var(--surface-sidebar)] border-r border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition"
+                    >
+                      <ChevronsRight className="w-4 h-4" />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[880px] mx-auto pt-16 px-6 sm:px-12 pb-16">
-            {(dataWarning || saveError) && (
-              <div className="mb-8 space-y-3">
-                {dataWarning && (
-                  <p
-                    role="status"
-                    className="rounded-xl border border-[var(--border-modal)] bg-[var(--surface-sunken)] px-4 py-3 text-xs text-[var(--text-secondary)]"
-                  >
-                    {dataWarning}
-                  </p>
-                )}
-                {saveError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-[var(--oxblood-strong)] bg-[var(--oxblood-hover)] px-4 py-3 text-xs text-[var(--text-primary)]"
-                  >
-                    {saveError}
-                  </p>
-                )}
-              </div>
-            )}
-            {activeNav === 'flashcards' && activeDeck ? (
-              <div className="space-y-12">
-                {/* Header */}
-                <header className={`flex flex-col gap-5 ${shifted ? 'shift-header' : ''}`}>
-                  <div className="flex items-start justify-between gap-6">
-                    <div className="min-w-0">
-                      <p className="text-[10px] tracking-[0.3em] text-[var(--text-tertiary)] uppercase mb-2 flex items-center gap-2">
-                        <span>{activeDeck.category}</span>
-                        {activeDeck.pinned && <span className="inline-flex items-center gap-1 text-[var(--gold)]"><Pin className="w-3 h-3" /> pinned</span>}
-                      </p>
-                      <h1
-                        ref={deckHeadingRef}
-                        tabIndex={-1}
-                        className={`gothic text-[34px] text-[var(--text-primary)] leading-tight truncate ${shifted ? 'shift-text-left' : ''}`}
-                      >
-                        {activeDeck.title}
-                      </h1>
-                      {activeDeck.description && (
-                        <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-2xl">{activeDeck.description}</p>
-                      )}
-                      <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-                        {activeDeck.cards.length} card{activeDeck.cards.length === 1 ? '' : 's'} · {activeDeck.cards.filter((c) => c.mastery === 'mastered').length} mastered · {activeDeck.cards.filter((c) => c.starred).length} starred
-                      </p>
-                    </div>
-                    <div className={`flex items-center gap-2 shrink-0 flex-wrap justify-end ${shifted ? 'shift-controls' : ''}`}>
-                      <button onClick={() => setModal({ kind: 'editDeck', deck: activeDeck })} className="h-9 px-3 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center gap-2" title="Edit deck">
-                        <Pencil className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Edit</span>
-                      </button>
-                      <button onClick={() => handleExportDeck(activeDeck.id)} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Export deck" aria-label="Export deck">
-                        <Download className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => { duplicateDeck(activeDeck.id); }} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Duplicate deck" aria-label="Duplicate deck">
-                        <Copy className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => togglePin(activeDeck.id)} className={`h-9 w-9 rounded-full transition flex items-center justify-center ${activeDeck.pinned ? 'text-[var(--gold)] bg-[var(--surface-active)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'}`} title={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-label={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-pressed={activeDeck.pinned}>
-                        <Pin className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <button onClick={() => setModal({ kind: 'addCard', deckId: activeDeck.id, deckTitle: activeDeck.title })} className="h-10 px-4 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-full transition border border-[var(--border-subtle)]">
-                      Add cards
-                    </button>
-                    {activeDeck.cards.length > 0 && (
-                      <>
-                        <button onClick={() => { setStudyStarredOnly(false); setStudyDeckId(activeDeck.id); }} className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition">
-                          Study
-                        </button>
-                        {activeDeck.cards.some((c) => c.starred) && (
-                          <button onClick={() => { setStudyStarredOnly(true); setStudyDeckId(activeDeck.id); }} className="h-10 px-4 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition border border-[var(--border-subtle)] flex items-center gap-2" title="Study only starred cards">
-                            <Star className="w-3.5 h-3.5 text-[var(--gold)]" /> Study starred
-                          </button>
+                <main className="flex-1 overflow-y-auto">
+                  <div className="max-w-[880px] mx-auto pt-16 px-6 sm:px-12 pb-16">
+                    {(dataWarning || saveError) && (
+                      <div className="mb-8 space-y-3">
+                        {dataWarning && (
+                          <p
+                            role="status"
+                            className="rounded-xl border border-[var(--border-modal)] bg-[var(--surface-sunken)] px-4 py-3 text-xs text-[var(--text-secondary)]"
+                          >
+                            {dataWarning}
+                          </p>
                         )}
-                      </>
+                        {saveError && (
+                          <p
+                            role="alert"
+                            className="rounded-xl border border-[var(--oxblood-strong)] bg-[var(--oxblood-hover)] px-4 py-3 text-xs text-[var(--text-primary)]"
+                          >
+                            {saveError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {activeNav === 'flashcards' && activeDeck ? (
+                      <div className="space-y-12">
+                        {/* Header */}
+                        <header className={`flex flex-col gap-5 ${shifted ? 'shift-header' : ''}`}>
+                          <div className="flex items-start justify-between gap-6">
+                            <div className="min-w-0">
+                              <p className="text-[10px] tracking-[0.3em] text-[var(--text-tertiary)] uppercase mb-2 flex items-center gap-2">
+                                <span>{activeDeck.category}</span>
+                                {activeDeck.pinned && <span className="inline-flex items-center gap-1 text-[var(--gold)]"><Pin className="w-3 h-3" /> pinned</span>}
+                              </p>
+                              <h1
+                                ref={deckHeadingRef}
+                                tabIndex={-1}
+                                className={`gothic text-[34px] text-[var(--text-primary)] leading-tight truncate ${shifted ? 'shift-text-left' : ''}`}
+                              >
+                                {activeDeck.title}
+                              </h1>
+                              {activeDeck.description && (
+                                <p className="mt-2 text-sm text-[var(--text-secondary)] max-w-2xl">{activeDeck.description}</p>
+                              )}
+                              <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+                                {activeDeck.cards.length} card{activeDeck.cards.length === 1 ? '' : 's'} · {activeDeck.cards.filter((c) => c.mastery === 'mastered').length} mastered · {activeDeck.cards.filter((c) => c.starred).length} starred
+                              </p>
+                            </div>
+                            <div className={`flex items-center gap-2 shrink-0 flex-wrap justify-end ${shifted ? 'shift-controls' : ''}`}>
+                              <button onClick={() => setModal({ kind: 'editDeck', deck: activeDeck })} className="h-9 px-3 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center gap-2" title="Edit deck">
+                                <Pencil className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Edit</span>
+                              </button>
+                              <button onClick={() => handleExportDeck(activeDeck.id)} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Export deck" aria-label="Export deck">
+                                <Download className="w-4 h-4" />
+                              </button>
+                              <button onClick={() => { duplicateDeck(activeDeck.id); }} className="h-9 w-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition flex items-center justify-center" title="Duplicate deck" aria-label="Duplicate deck">
+                                <Copy className="w-4 h-4" />
+                              </button>
+                              <button onClick={() => togglePin(activeDeck.id)} className={`h-9 w-9 rounded-full transition flex items-center justify-center ${activeDeck.pinned ? 'text-[var(--gold)] bg-[var(--surface-active)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'}`} title={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-label={activeDeck.pinned ? 'Unpin deck' : 'Pin deck'} aria-pressed={activeDeck.pinned}>
+                                <Pin className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <button onClick={() => setModal({ kind: 'addCard', deckId: activeDeck.id, deckTitle: activeDeck.title })} className="h-10 px-4 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-full transition border border-[var(--border-subtle)]">
+                              Add cards
+                            </button>
+                            {activeDeck.cards.length > 0 && (
+                              <>
+                                <button onClick={() => { setStudyStarredOnly(false); setStudyDeckId(activeDeck.id); }} className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition">
+                                  Study
+                                </button>
+                                {activeDeck.cards.some((c) => c.starred) && (
+                                  <button onClick={() => { setStudyStarredOnly(true); setStudyDeckId(activeDeck.id); }} className="h-10 px-4 rounded-full text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition border border-[var(--border-subtle)] flex items-center gap-2" title="Study only starred cards">
+                                    <Star className="w-3.5 h-3.5 text-[var(--gold)]" /> Study starred
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </header>
+
+                        {activeDeck.cards.length > 0 && currentCard ? (
+                          <FlashcardStage
+                            currentCard={currentCard}
+                            currentIndex={safeIndex}
+                            totalCards={orderedCards.length}
+                            isFlipped={isFlipped}
+                            onFlip={() => setIsFlipped((v) => !v)}
+                            onNext={handleNext}
+                            onPrev={handlePrev}
+                            onShuffle={handleShuffle}
+                            onToggleStar={(id) => toggleStar(activeDeck.id, id)}
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 rounded-2xl bg-[var(--surface-sunken)]">
+                            <p className="text-sm text-[var(--text-secondary)]">No cards yet.</p>
+                            <button
+                              onClick={() =>
+                                setModal({
+                                  kind: 'addCard',
+                                  deckId: activeDeck.id,
+                                  deckTitle: activeDeck.title,
+                                })
+                              }
+                              className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition"
+                            >
+                              Add card
+                            </button>
+                          </div>
+                        )}
+
+                        <CardList
+                          key={activeDeck.id}
+                          cards={orderedCards}
+                          currentIndex={safeIndex}
+                          onSelectCard={(idx) => {
+                            setCurrentIndex(idx);
+                            setIsFlipped(false);
+                          }}
+                          onToggleStar={(id) => toggleStar(activeDeck.id, id)}
+                          onEditCard={(card) =>
+                            setModal({ kind: 'editCard', deckId: activeDeck.id, card })
+                          }
+                          onDeleteCard={requestDeleteCard}
+                          onUnstarAll={() => unstarAll(activeDeck.id)}
+                          onResetProgress={() => resetDeckProgress(activeDeck.id)}
+                        />
+
+                        {/* Footer — help behind a "?" */}
+                        <footer className="flex items-start justify-between gap-4">
+                          <button
+                            type="button"
+                            onClick={() => setHelpOpen((v) => !v)}
+                            aria-label="Keyboard shortcuts"
+                            aria-expanded={helpOpen}
+                            aria-controls="keyboard-shortcuts-help"
+                            className={`w-8 h-8 rounded-full flex items-center justify-center transition ${helpOpen
+                                ? 'bg-[var(--surface-sunken)] text-[var(--text-primary)]'
+                                : 'bg-[var(--surface-sunken)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                          >
+                            <HelpCircle className="w-4 h-4" />
+                          </button>
+
+                          {helpOpen && (
+                            <div
+                              id="keyboard-shortcuts-help"
+                              className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--text-tertiary)]"
+                            >
+                              {SHORTCUTS.map((s) => (
+                                <div key={s.keys} className="flex items-center gap-2">
+                                  <kbd className="px-2 py-1 rounded bg-[var(--surface-sunken)] text-[var(--text-primary)] whitespace-nowrap">
+                                    {s.keys}
+                                  </kbd>
+                                  <span>{s.label}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <span className="text-xs text-[var(--text-tertiary)]">
+                            {lastStudiedLabel
+                              ? lastStudiedLabel === 'Just now'
+                                ? 'Studied just now'
+                                : `Last studied ${lastStudiedLabel}`
+                              : 'Never studied'}
+                          </span>
+                        </footer>
+                      </div>
+                    ) : activeNav === 'flashcards' && !activeDeck ? (
+                      <div className="flex flex-col items-center justify-center py-24 text-center space-y-6">
+                        <p className="text-sm text-[var(--text-secondary)]">No decks yet.</p>
+                        <button
+                          onClick={openCreateDeck}
+                          className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition"
+                        >
+                          Create deck
+                        </button>
+                      </div>
+                    ) : (
+                      <DeckGrid
+                        activeNav={activeNav}
+                        decks={filteredDecks}
+                        onSelectDeck={(deckId) => {
+                          handleSelectDeck(deckId);
+                          requestAnimationFrame(() => deckHeadingRef.current?.focus());
+                        }}
+                        onDeleteDeck={requestDeleteDeck}
+                        onDuplicateDeck={(id) => { duplicateDeck(id); }}
+                        onTogglePin={togglePin}
+                        onExportDeck={handleExportDeck}
+                      />
                     )}
                   </div>
-                </header>
+                </main>
+              </div>
 
-                {activeDeck.cards.length > 0 && currentCard ? (
-                  <FlashcardStage
-                    currentCard={currentCard}
-                    currentIndex={safeIndex}
-                    totalCards={orderedCards.length}
-                    isFlipped={isFlipped}
-                    onFlip={() => setIsFlipped((v) => !v)}
-                    onNext={handleNext}
-                    onPrev={handlePrev}
-                    onShuffle={handleShuffle}
-                    onToggleStar={(id) => toggleStar(activeDeck.id, id)}
+              {/* Modals */}
+              <AnimatePresence>
+                {modal?.kind === 'createDeck' && (
+                  <CreateDeckModal
+                    onClose={() => setModal(null)}
+                    onCreateDeck={handleCreateDeck}
                   />
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-center space-y-4 rounded-2xl bg-[var(--surface-sunken)]">
-                    <p className="text-sm text-[var(--text-secondary)]">No cards yet.</p>
-                    <button
-                      onClick={() =>
-                        setModal({
-                          kind: 'addCard',
-                          deckId: activeDeck.id,
-                          deckTitle: activeDeck.title,
-                        })
-                      }
-                      className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition"
-                    >
-                      Add card
-                    </button>
-                  </div>
                 )}
+                {modal?.kind === 'editDeck' && (
+                  <CreateDeckModal
+                    initial={modal.deck}
+                    onClose={() => setModal(null)}
+                    onCreateDeck={handleCreateDeck}
+                    onSaveDeck={(deckId, patch) => {
+                      updateDeckMeta(deckId, patch);
+                    }}
+                  />
+                )}
+                {modal?.kind === 'addCard' && (
+                  <AddCardModal
+                    deckTitle={modal.deckTitle}
+                    onClose={() => setModal(null)}
+                    onAdd={handleAddCards}
+                  />
+                )}
+                {modal?.kind === 'editCard' && (
+                  <EditCardModal
+                    card={modal.card}
+                    onClose={() => setModal(null)}
+                    onSave={handleEditCard}
+                  />
+                )}
+                {modal?.kind === 'deleteDeck' && (
+                  <ConfirmDeleteModal
+                    title="Delete deck?"
+                    description={
+                      `“${modal.deckTitle}” will be permanently deleted, along with all of its cards${modal.cardCount > 0 ? ` (${modal.cardCount})` : ''
+                      }. This cannot be undone.`
+                    }
+                    confirmLabel="Delete deck"
+                    onCancel={() => setModal(null)}
+                    onConfirm={handleConfirmDelete}
+                  />
+                )}
+                {modal?.kind === 'deleteCard' && (
+                  <ConfirmDeleteModal
+                    title="Delete card?"
+                    description={
+                      modal.cardTerm.trim()
+                        ? `“${modal.cardTerm}” will be permanently deleted from “${modal.deckTitle}”. This cannot be undone.`
+                        : `This card will be permanently deleted from “${modal.deckTitle}”. This cannot be undone.`
+                    }
+                    confirmLabel="Delete card"
+                    onCancel={() => setModal(null)}
+                    onConfirm={handleConfirmDelete}
+                  />
+                )}
+              </AnimatePresence>
 
-                <CardList
-                  key={activeDeck.id}
-                  cards={orderedCards}
-                  currentIndex={safeIndex}
-                  onSelectCard={(idx) => {
-                    setCurrentIndex(idx);
-                    setIsFlipped(false);
-                  }}
-                  onToggleStar={(id) => toggleStar(activeDeck.id, id)}
-                  onEditCard={(card) =>
-                    setModal({ kind: 'editCard', deckId: activeDeck.id, card })
-                  }
-                  onDeleteCard={requestDeleteCard}
-                  onUnstarAll={() => unstarAll(activeDeck.id)}
-                  onClearCards={() => clearCards(activeDeck.id)}
-                  onResetProgress={() => resetDeckProgress(activeDeck.id)}
-                />
+              {/* Command Palette — mounted fresh each open */}
+              <AnimatePresence>
+                {paletteOpen && (
+                  <CommandPalette
+                    onClose={() => setPaletteOpen(false)}
+                    decks={decks}
+                    actions={paletteActions}
+                    onSelectDeck={handleSelectDeck}
+                    onSelectCard={handlePaletteCard}
+                  />
+                )}
+              </AnimatePresence>
 
-                {/* Footer — help behind a "?" */}
-                <footer className="flex items-start justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setHelpOpen((v) => !v)}
-                    aria-label="Keyboard shortcuts"
-                    aria-expanded={helpOpen}
-                    aria-controls="keyboard-shortcuts-help"
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
-                      helpOpen
-                        ? 'bg-[var(--surface-sunken)] text-[var(--text-primary)]'
-                        : 'bg-[var(--surface-sunken)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <HelpCircle className="w-4 h-4" />
-                  </button>
-
-                  {helpOpen && (
-                    <div
-                      id="keyboard-shortcuts-help"
-                      className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--text-tertiary)]"
-                    >
-                      {SHORTCUTS.map((s) => (
-                        <div key={s.keys} className="flex items-center gap-2">
-                          <kbd className="px-2 py-1 rounded bg-[var(--surface-sunken)] text-[var(--text-primary)] whitespace-nowrap">
-                            {s.keys}
-                          </kbd>
-                          <span>{s.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <span className="text-xs text-[var(--text-tertiary)]">
-                    {lastStudiedLabel === 'Just now'
-                      ? 'Studied just now'
-                      : `Last studied ${lastStudiedLabel}`}
-                  </span>
-                </footer>
-              </div>
-            ) : activeNav === 'flashcards' && !activeDeck ? (
-              <div className="flex flex-col items-center justify-center py-24 text-center space-y-6">
-                <p className="text-sm text-[var(--text-secondary)]">No decks yet.</p>
-                <button
-                  onClick={openCreateDeck}
-                  className="h-10 px-6 rounded-full bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-[var(--text-on-gold)] text-sm font-semibold transition"
-                >
-                  Create deck
-                </button>
-              </div>
-            ) : (
-              <DeckGrid
-                activeNav={activeNav}
-                decks={filteredDecks}
-                onSelectDeck={(deckId) => {
-                  handleSelectDeck(deckId);
-                  requestAnimationFrame(() => deckHeadingRef.current?.focus());
-                }}
-                onDeleteDeck={requestDeleteDeck}
-                onDuplicateDeck={(id) => { duplicateDeck(id); }}
-                onTogglePin={togglePin}
-                onExportDeck={handleExportDeck}
-              />
-            )}
-          </div>
-        </main>
-      </div>
-
-      {/* Modals */}
-      <AnimatePresence>
-        {modal?.kind === 'createDeck' && (
-          <CreateDeckModal
-            onClose={() => setModal(null)}
-            onCreateDeck={handleCreateDeck}
-          />
-        )}
-        {modal?.kind === 'editDeck' && (
-          <CreateDeckModal
-            initial={modal.deck}
-            onClose={() => setModal(null)}
-            onCreateDeck={handleCreateDeck}
-            onSaveDeck={(deckId, patch) => {
-              updateDeckMeta(deckId, patch);
-            }}
-          />
-        )}
-        {modal?.kind === 'addCard' && (
-          <AddCardModal
-            deckTitle={modal.deckTitle}
-            onClose={() => setModal(null)}
-            onAdd={handleAddCards}
-          />
-        )}
-        {modal?.kind === 'editCard' && (
-          <EditCardModal
-            card={modal.card}
-            onClose={() => setModal(null)}
-            onSave={handleEditCard}
-          />
-        )}
-        {modal?.kind === 'deleteDeck' && (
-          <ConfirmDeleteModal
-            title="Delete deck?"
-            description={
-              `“${modal.deckTitle}” will be permanently deleted, along with all of its cards${
-                modal.cardCount > 0 ? ` (${modal.cardCount})` : ''
-              }. This cannot be undone.`
-            }
-            confirmLabel="Delete deck"
-            onCancel={() => setModal(null)}
-            onConfirm={handleConfirmDelete}
-          />
-        )}
-        {modal?.kind === 'deleteCard' && (
-          <ConfirmDeleteModal
-            title="Delete card?"
-            description={
-              modal.cardTerm.trim()
-                ? `“${modal.cardTerm}” will be permanently deleted from “${modal.deckTitle}”. This cannot be undone.`
-                : `This card will be permanently deleted from “${modal.deckTitle}”. This cannot be undone.`
-            }
-            confirmLabel="Delete card"
-            onCancel={() => setModal(null)}
-            onConfirm={handleConfirmDelete}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Command Palette — mounted fresh each open */}
-      <AnimatePresence>
-        {paletteOpen && (
-          <CommandPalette
-            onClose={() => setPaletteOpen(false)}
-            decks={decks}
-            actions={paletteActions}
-            onSelectDeck={handleSelectDeck}
-            onSelectCard={handlePaletteCard}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Study Mode — fullscreen overlay */}
-      <AnimatePresence>
-        {studyDeckId && (() => {
-          const deck = decks.find((d) => d.id === studyDeckId);
-          if (!deck) return null;
-          const cardsForStudy = studyStarredOnly ? deck.cards.filter((c) => c.starred) : deck.cards;
-          if (cardsForStudy.length === 0 && !studyStarredOnly) return null;
-          return (
-            <StudyMode
-              key={`${studyDeckId}-${studyStarredOnly ? 'starred' : 'all'}`}
-              deckTitle={deck.title}
-              cards={deck.cards}
-              starredOnly={studyStarredOnly}
-              onExit={() => { setStudyDeckId(null); setStudyStarredOnly(false); }}
-              onComplete={handleStudyComplete}
-            />
-          );
-        })()}
-      </AnimatePresence>
-          </div>
+              {/* Study Mode — fullscreen overlay */}
+              <AnimatePresence>
+                {studyDeckId && (() => {
+                  const deck = decks.find((d) => d.id === studyDeckId);
+                  if (!deck) return null;
+                  const cardsForStudy = studyStarredOnly ? deck.cards.filter((c) => c.starred) : deck.cards;
+                  if (cardsForStudy.length === 0 && !studyStarredOnly) return null;
+                  return (
+                    <StudyMode
+                      key={`${studyDeckId}-${studyStarredOnly ? 'starred' : 'all'}`}
+                      deckTitle={deck.title}
+                      cards={deck.cards}
+                      starredOnly={studyStarredOnly}
+                      onExit={() => { setStudyDeckId(null); setStudyStarredOnly(false); }}
+                      onComplete={handleStudyComplete}
+                    />
+                  );
+                })()}
+              </AnimatePresence>
+            </div>
           </HorrorCorruption>
         )}
       </MotionConfig>
 
       {/* Mounted once across the loader/main-view swap so ambience survives. */}
       <EerieAmbience />
-      <RandomImageFlash />
+      <RandomImageFlash intensity={intensity} />
     </>
   );
 }
+
+
+
+

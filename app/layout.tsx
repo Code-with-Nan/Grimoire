@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Literata, UnifrakturMaguntia } from "next/font/google";
 import "./globals.css";
 import "./fonts.scss";
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
   description: "A next-generation AI flashcard app for smarter studying.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"

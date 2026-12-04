@@ -1,18 +1,16 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { HORROR_STING_EVENT } from '../hooks/useEerieAmbience';
 
-// All assets served from /public (copied from /assets)
 const IMAGES = [
-  // readme / theme art
   '/bottom-decoration.png',
   '/dark-botanical.png',
   '/fading-page.png',
   '/forgotten-page.png',
   '/glowing-page.png',
   '/grimoire-banner.png',
-  // archive photos / found footage
   '/1_8nwbcRB45hY-qneRoqgbZg.jpg',
   '/8q9x1srbfq0h1.jpg',
   '/images (1).jpg',
@@ -22,14 +20,11 @@ const IMAGES = [
   '/images.jpg',
 ];
 
-/**
- * While the user is using the app, randomly (~12–35s) flash a found image
- * full-screen for a brief moment, then restore. Horror atmosphere, but it
- * never blocks input (pointer-events none) and respects reduced motion.
- */
-export default function RandomImageFlash() {
+export default function RandomImageFlash({ intensity = 0 }: { intensity?: number }) {
   const [img, setImg] = useState<string | null>(null);
   const [flicker, setFlicker] = useState(false);
+  const intensityRef = useRef(intensity);
+  useEffect(() => { intensityRef.current = intensity; }, [intensity]);
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,23 +35,27 @@ export default function RandomImageFlash() {
     let flickerTimer: ReturnType<typeof setTimeout>;
 
     const schedule = () => {
-      const wait = 12000 + Math.random() * 23000; // ~12s … 35s
+      const i = intensityRef.current;
+      const min = 20000 - i * 14000;
+      const max = 40000 - i * 24000;
+      const wait = min + Math.random() * Math.max(1000, max - min);
       showTimer = setTimeout(() => {
         const pick = IMAGES[Math.floor(Math.random() * IMAGES.length)];
         setImg(pick);
-        setFlicker(Math.random() > 0.5);
-        // occasional double-flicker
-        if (Math.random() > 0.7) {
+        setFlicker(Math.random() > (0.6 - intensityRef.current * 0.3));
+        if (intensityRef.current > 0.2) window.dispatchEvent(new CustomEvent(HORROR_STING_EVENT));
+
+        if (Math.random() > (0.75 - intensityRef.current * 0.25)) {
           flickerTimer = setTimeout(() => {
             setImg(null);
             setTimeout(() => setImg(IMAGES[Math.floor(Math.random() * IMAGES.length)]), 120);
-          }, 500);
+          }, 450);
         }
         hideTimer = setTimeout(() => {
           setImg(null);
           setFlicker(false);
           schedule();
-        }, 900 + Math.random() * 900);
+        }, 800 + Math.random() * (700 + intensityRef.current * 800));
       }, wait);
     };
 

@@ -146,7 +146,7 @@ export default function FlashcardStage({
             aria-live="polite"
             className="text-sm text-[var(--text-secondary)] min-w-16 text-center tabular-nums"
           >
-            {currentIndex + 1}  {totalCards}
+            {currentIndex + 1} / {totalCards}
           </span>
           <button
             type="button"

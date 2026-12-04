@@ -644,13 +644,6 @@ export function useDecks() {
     []
   );
 
-  const addCard = useCallback(
-    (deckId: string, card: Omit<Flashcard, 'id'>) => {
-      addCards(deckId, [card]);
-    },
-    [addCards]
-  );
-
   const updateCard = useCallback(
     (deckId: string, cardId: string, patch: Partial<Omit<Flashcard, 'id'>>) => {
       setDecks((prev) =>
@@ -717,7 +710,6 @@ export function useDecks() {
     reorderCards,
     resetDeckProgress,
     importDecks,
-    addCard,
     addCards,
     updateCard,
     deleteCard,

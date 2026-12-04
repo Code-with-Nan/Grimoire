@@ -12,7 +12,6 @@ interface CardListProps {
   onEditCard: (card: Flashcard) => void;
   onDeleteCard: (cardId: string) => void;
   onUnstarAll?: () => void;
-  onClearCards?: () => void;
   onResetProgress?: () => void;
 }
 

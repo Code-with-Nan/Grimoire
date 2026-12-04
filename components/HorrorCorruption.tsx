@@ -1,34 +1,49 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from 'react';
+import { HORROR_STING_EVENT } from '../hooks/useEerieAmbience';
 
 type CorruptKind = 'invert' | 'lang' | 'popup' | 'shift';
 
-export default function HorrorCorruption({ children }: { children: React.ReactNode }) {
+export default function HorrorCorruption({ children, intensity = 0 }: { children: React.ReactNode; intensity?: number }) {
   const [invert, setInvert] = useState(false);
   const [locale, setLocale] = useState<'en' | 'ru' | 'kn'>('en');
   const [popup, setPopup] = useState<string | null>(null);
   const [swaps, setSwaps] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intensityRef = useRef(intensity);
+  useEffect(() => { intensityRef.current = intensity; }, [intensity]);
 
-  // Random corruption bursts. Functional: pointer-events none, auto-clears.
+  // Random corruption bursts. Escalates with intensity. Pointer-events none.
   useEffect(() => {
     let cancelled = false;
     const schedule = () => {
-      const wait = 8000 + Math.random() * 22000; // ~8s … 30s
+      const i = intensityRef.current;
+      const min = 10000 - i * 7000;
+      const max = 30000 - i * 20000;
+      const wait = min + Math.random() * Math.max(1000, max - min);
       timerRef.current = setTimeout(() => {
         if (cancelled) return;
-        const k: CorruptKind = (['invert', 'lang', 'popup', 'shift'] as CorruptKind[])[Math.floor(Math.random() * 4)];
+        const i2 = intensityRef.current;
+        const kinds: CorruptKind[] = ['invert', 'lang', 'popup', 'shift'];
+        if (i2 > 0.5) kinds.push('invert', 'popup', 'shift');
+        if (i2 > 0.8) kinds.push('invert', 'shift');
+        const k = kinds[Math.floor(Math.random() * kinds.length)];
         setSwaps((s) => s + 1);
+
+        if (i2 > 0.25 && (k === 'popup' || k === 'invert' || i2 > 0.7)) {
+          window.dispatchEvent(new CustomEvent(HORROR_STING_EVENT));
+        }
 
         if (k === 'invert') {
           setInvert(true);
-          setTimeout(() => setInvert(false), 250 + Math.random() * 350);
+          const dur = 220 + Math.random() * (250 + i2 * 500);
+          setTimeout(() => setInvert(false), dur);
         } else if (k === 'lang') {
           setLocale(Math.random() > 0.5 ? 'ru' : 'kn');
           setMessage(Math.random() > 0.5 ? 'signal contaminated' : 'memory leak detected');
-          setTimeout(() => { setLocale('en'); setMessage(null); }, 1800);
+          setTimeout(() => { setLocale('en'); setMessage(null); }, 1400 + i2 * 1200);
         } else if (k === 'popup') {
           const msgs = [
             'object 19 is awake',
@@ -39,14 +54,15 @@ export default function HorrorCorruption({ children }: { children: React.ReactNo
             'b. b. .b.b .',
             'do not forget',
             'it remembers you',
+            'why did you come back',
+            'the file is still open',
           ];
           setPopup(msgs[Math.floor(Math.random() * msgs.length)]);
-          setTimeout(() => setPopup(null), 1400);
+          setTimeout(() => setPopup(null), 1200 + i2 * 1000);
         } else if (k === 'shift') {
-          // Trigger the global color shifting mechanism.
           window.dispatchEvent(new CustomEvent('grimoire:shift'));
           setMessage('color drift');
-          setTimeout(() => setMessage(null), 1600);
+          setTimeout(() => setMessage(null), 1200 + i2 * 800);
         }
 
         schedule();
@@ -85,3 +101,4 @@ export default function HorrorCorruption({ children }: { children: React.ReactNo
     </div>
   );
 }
+

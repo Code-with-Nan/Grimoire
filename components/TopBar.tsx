@@ -36,7 +36,7 @@ export default function TopBar({
           aria-label="Grimoire — go to home"
           title="Go to home"
         >
-          <Sparkles className="w-4 h-4 text-[var(--gold)] shrink-0 animate-eerie-drift" aria-hidden />
+          
           <span className="logo-font text-2xl text-[var(--text-primary)] tracking-wide truncate">Grimoire</span>
         </button>
       </div>
