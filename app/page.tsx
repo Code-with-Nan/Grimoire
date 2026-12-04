@@ -705,13 +705,18 @@ export default function GrimoireApp() {
                             </div>
                           )}
 
-                          <span className="text-xs text-[var(--text-tertiary)]">
-                            {lastStudiedLabel
-                              ? lastStudiedLabel === 'Just now'
-                                ? 'Studied just now'
-                                : `Last studied ${lastStudiedLabel}`
-                              : 'Never studied'}
-                          </span>
+                          <div className="text-right">
+                            <span className="block text-xs text-[var(--text-tertiary)]">
+                              {lastStudiedLabel
+                                ? lastStudiedLabel === 'Just now'
+                                  ? 'Studied just now'
+                                  : `Last studied ${lastStudiedLabel}`
+                                : 'Never studied'}
+                            </span>
+                            <span className="block text-[10px] tracking-[0.2em] uppercase text-[var(--text-tertiary)]/60 mt-1 font-mono">
+                              signal {intensityLabel(level)} · {level}%
+                            </span>
+                          </div>
                         </footer>
                       </div>
                     ) : activeNav === 'flashcards' && !activeDeck ? (

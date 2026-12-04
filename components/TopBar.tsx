@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Plus, Download, Upload, Moon, Sun, Sparkles } from 'lucide-react';
+import { Search, Plus, Download, Upload, Moon, Sun } from 'lucide-react';
 import { useRef } from 'react';
 
 interface TopBarProps {

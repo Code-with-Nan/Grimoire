@@ -3,22 +3,43 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { HORROR_STING_EVENT } from '../hooks/useEerieAmbience';
+import image1 from "@/assets/image1.jpg";
+import image2 from "@/assets/image2.jpg";
+import image3 from "@/assets/image3.jpg";
+import image4 from "@/assets/image4.jpg";
+import image5 from "@/assets/image5.jpg";
+import image6 from "@/assets/image6.jpg";
+import image7 from "@/assets/image7.jpg";
+import image8 from "@/assets/image8.jpg";
+import image9 from "@/assets/image9.jpg";
+import image10 from "@/assets/image10.jpg";
+import image11 from "@/assets/image11.png";
+import image12 from "@/assets/image12.png";
+import image13 from "@/assets/image13.png";
+import image14 from "@/assets/image14.png";
+import image15 from "@/assets/image15.png";
+import image16 from "@/assets/image16.png";
+
 
 const IMAGES = [
-  '/bottom-decoration.png',
-  '/dark-botanical.png',
-  '/fading-page.png',
-  '/forgotten-page.png',
-  '/glowing-page.png',
-  '/grimoire-banner.png',
-  '/1_8nwbcRB45hY-qneRoqgbZg.jpg',
-  '/8q9x1srbfq0h1.jpg',
-  '/images (1).jpg',
-  '/images (2).jpg',
-  '/images (3).jpg',
-  '/images (4).jpg',
-  '/images.jpg',
+  image1,
+  image2,
+  image3,
+  image4,
+  image5,
+  image6,
+  image7,
+  image8,
+  image9,
+  image10,
+  image11,
+  image12,
+  image13,
+  image14,
+  image15,
+  image16,
 ];
+
 
 export default function RandomImageFlash({ intensity = 0 }: { intensity?: number }) {
   const [img, setImg] = useState<string | null>(null);

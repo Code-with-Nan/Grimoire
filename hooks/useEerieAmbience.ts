@@ -72,15 +72,11 @@ export function useEerieAmbience() {
   const intensityRef = useRef(0);
   const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try { return localStorage.getItem(LS_KEY) === "1"; } catch { return false; }
+  });
   const mutedRef = useRef(muted);
-
-  useEffect(() => {
-    let stored = false;
-    try { stored = localStorage.getItem(LS_KEY) === "1"; } catch { /* ignore */ }
-    mutedRef.current = stored;
-    setMuted(stored);
-  }, []);
   useEffect(() => { mutedRef.current = muted; }, [muted]);
 
   const ramp = useCallback((param: AudioParam, value: number, ctx: AudioContext, t = 0.6) => {
