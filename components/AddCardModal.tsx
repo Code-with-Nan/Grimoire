@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { X, Plus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Flashcard } from '../data/types';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AddCardModalProps {
   deckTitle: string;
@@ -17,19 +18,17 @@ interface DraftCard {
 }
 
 const INPUT_BASE =
-  'w-full px-4 rounded-xl bg-[var(--surface-input)] border border-[var(--border-subtle)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] outline-none transition focus:border-[var(--gold)] focus:shadow-[var(--focus-ring)]';
+  'w-full px-4 rounded-xl bg-[var(--surface-input)] border border-[var(--border-control)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] outline-none transition hover:border-[var(--border-control-hover)] focus:border-[var(--focus)] focus:shadow-[var(--focus-ring)]';
 
 /** Definition textarea: starts at 48px and auto-grows with content */
 function AutoTextarea({
   value,
   onChange,
-  onKeyDown,
   placeholder,
   labelId,
 }: {
   value: string;
   onChange: (value: string) => void;
-  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   placeholder: string;
   labelId: string;
 }) {
@@ -48,7 +47,6 @@ function AutoTextarea({
       id={labelId}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={onKeyDown}
       placeholder={placeholder}
       rows={1}
       className={`${INPUT_BASE} h-auto min-h-12 py-3 resize-none overflow-hidden leading-6`}
@@ -58,6 +56,12 @@ function AutoTextarea({
 
 export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModalProps) {
   const [cards, setCards] = useState<DraftCard[]>([{ term: '', definition: '' }]);
+  const titleId = useId();
+  const deckTitleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const firstInputRef = useRef<HTMLInputElement>(null);
+
+  useDialogA11y({ panelRef, onClose, initialFocusRef: firstInputRef });
 
   const update = (idx: number, field: keyof DraftCard, value: string) =>
     setCards((prev) => prev.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
@@ -81,15 +85,6 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
     }
   };
 
-  const handleDefinitionKeyDown = (idx: number) =>
-    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      // Tab from the last Definition adds a new row
-      if (e.key === 'Tab' && !e.shiftKey && idx === cards.length - 1) {
-        e.preventDefault();
-        addRow();
-      }
-    };
-
   const validCount = cards.filter((c) => c.term.trim() && c.definition.trim()).length;
   const multi = cards.length > 1;
 
@@ -103,21 +98,24 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
       className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-[6px] flex items-end sm:items-center sm:justify-center p-4 sm:p-8 pb-0 sm:pb-8"
       role="dialog"
       aria-modal="true"
-      aria-label="Add cards"
+      aria-labelledby={titleId}
+      aria-describedby={deckTitleId}
       onClick={onClose}
     >
       <motion.div
+        ref={panelRef}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 8 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="w-full sm:max-w-[560px] bg-[var(--surface-modal)] border border-[var(--border-hairline)] rounded-t-[20px] sm:rounded-[20px] shadow-[var(--shadow-modal)] p-8 max-h-[92vh] sm:max-h-[90vh] flex flex-col"
+        className="w-full sm:max-w-[560px] bg-[var(--surface-modal)] border border-[var(--border-modal)] rounded-t-[20px] sm:rounded-[20px] shadow-[var(--shadow-modal)] p-8 max-h-[92vh] sm:max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-4">
-          <h2 className="text-[20px] font-semibold text-[var(--text-primary)]">New cards</h2>
+          <h2 id={titleId} className="text-[20px] font-semibold text-[var(--text-primary)]">New cards</h2>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
             className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition shrink-0"
@@ -125,7 +123,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">in &ldquo;{deckTitle}&rdquo;</p>
+        <p id={deckTitleId} className="mt-1 text-sm text-[var(--text-secondary)]">in &ldquo;{deckTitle}&rdquo;</p>
 
         {/* Form */}
         <form
@@ -158,6 +156,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                       </label>
                       <input
                         id={`card-term-${idx}`}
+                        ref={idx === 0 ? firstInputRef : undefined}
                         type="text"
                         value={card.term}
                         onChange={(e) => update(idx, 'term', e.target.value)}
@@ -176,7 +175,6 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                         labelId={`card-def-${idx}`}
                         value={card.definition}
                         onChange={(v) => update(idx, 'definition', v)}
-                        onKeyDown={handleDefinitionKeyDown(idx)}
                         placeholder="e.g. not visible"
                       />
                     </div>
@@ -188,7 +186,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
                       type="button"
                       onClick={() => removeRow(idx)}
                       aria-label={`Remove card ${idx + 1}`}
-                      className="absolute right-0 top-0 sm:static shrink-0 w-4 h-4 sm:mt-6 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="absolute right-0 top-0 sm:static shrink-0 w-4 h-4 sm:mt-6 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100 reveal-on-touch"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -201,7 +199,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
             <button
               type="button"
               onClick={addRow}
-              className="w-full h-11 mt-4 rounded-xl border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-modal)] transition flex items-center justify-center gap-2"
+              className="w-full h-11 mt-4 rounded-xl border border-dashed border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control-hover)] transition flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" />
               Add card
@@ -224,7 +222,7 @@ export default function AddCardModal({ deckTitle, onClose, onAdd }: AddCardModal
               <button
                 type="submit"
                 disabled={validCount === 0}
-                className="h-10 min-w-[120px] px-4 rounded-xl bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-sm font-semibold text-[var(--text-on-gold)] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-10 min-w-[120px] px-4 rounded-xl bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-sm font-semibold text-[var(--text-on-gold)] transition disabled:bg-[var(--surface-disabled)] disabled:text-[var(--text-disabled)] disabled:cursor-not-allowed"
               >
                 Add {validCount || ''} card{validCount !== 1 ? 's' : ''}
               </button>

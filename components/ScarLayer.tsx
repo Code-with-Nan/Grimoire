@@ -8,7 +8,7 @@
  * or stacks on top of interactive UI in a way that blocks clicks.
  *
  * Layers (bottom → top, all pointer-events: none):
- *   8995 — noise canvas  (static grain, redrawn every frame)
+ *   8995 — noise canvas  (cached grain, redrawn at a low rate)
  *   8996 — oxblood bleed (random crimson radial flashes)
  *   8997 — vignette      (edge darkening, slow breathing)
  *   8998 — horizontal tear (brief clip-path jitter slices)
@@ -19,7 +19,11 @@
 import { useEffect, useRef } from "react";
 
 // ─── timing constants (ms) ───────────────────────────────────────────────────
-const NOISE_ALPHA  = 0.045;
+const NOISE_ALPHA      = 0.045;
+const NOISE_TILE       = 256;
+const NOISE_TILES      = 4;
+const NOISE_FRAME_MS   = 100; // 10 fps is enough for quiet film grain
+const REDUCED_MOTION   = "(prefers-reduced-motion: reduce)";
 
 const JITTER_MIN   = 4_000;
 const JITTER_MAX   = 10_000;
@@ -46,6 +50,29 @@ function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
+function prefersReducedMotion() {
+  return window.matchMedia(REDUCED_MOTION).matches;
+}
+
+/** Small, reusable grain tile. Generated once instead of every frame. */
+function makeNoiseTile(size: number): HTMLCanvasElement | null {
+  const tile = document.createElement("canvas");
+  tile.width = size;
+  tile.height = size;
+  const ctx = tile.getContext("2d");
+  if (!ctx) return null;
+
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const value = (Math.random() * 255) | 0;
+    data[i] = data[i + 1] = data[i + 2] = value;
+    data[i + 3] = Math.random() < 0.14 ? (Math.random() * 200) | 0 : 0;
+  }
+  ctx.putImageData(img, 0, 0);
+  return tile;
+}
+
 /** Calls cb once after a random delay, then reschedules. Returns cleanup fn. */
 function schedule(cb: () => void, min: number, max: number): () => void {
   let id: ReturnType<typeof setTimeout>;
@@ -55,12 +82,21 @@ function schedule(cb: () => void, min: number, max: number): () => void {
 }
 
 /** Trigger an animation class: remove, force reflow, add, remove after dur. */
-function pulse(el: HTMLElement | null, cls: string, dur: number) {
+function pulse(
+  el: HTMLElement | null,
+  cls: string,
+  dur: number,
+  timers: Set<ReturnType<typeof setTimeout>>
+) {
   if (!el) return;
   el.classList.remove(cls);
   void el.offsetWidth; // reflow
   el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), dur);
+  const id = setTimeout(() => {
+    el.classList.remove(cls);
+    timers.delete(id);
+  }, dur);
+  timers.add(id);
 }
 
 // ─── component ───────────────────────────────────────────────────────────────
@@ -70,70 +106,156 @@ export default function ScarLayer() {
   const bleedRef   = useRef<HTMLDivElement>(null);
   const rgbRedRef  = useRef<HTMLDivElement>(null);
   const rgbBlueRef = useRef<HTMLDivElement>(null);
-  const rafRef     = useRef<number>(0);
-  const frameRef   = useRef(0);
+  const timersRef  = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   // ── Noise grain ────────────────────────────────────────────────────────────
   useEffect(() => {
     const canvas = noiseRef.current;
     if (!canvas) return;
-
-    const resize = () => {
-      canvas.width  = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const draw = () => {
-      frameRef.current++;
-      const { width, height } = canvas;
-      const img = ctx.createImageData(width, height);
-      const d   = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const v = (Math.random() * 255) | 0;
-        d[i] = d[i+1] = d[i+2] = v;
-        d[i+3] = Math.random() < 0.14 ? (Math.random() * 200) | 0 : 0;
-      }
-      ctx.putImageData(img, 0, 0);
-      rafRef.current = requestAnimationFrame(draw);
+    const reduceQuery = window.matchMedia(REDUCED_MOTION);
+    let reduced = reduceQuery.matches;
+    let visible = document.visibilityState === "visible";
+    let raf = 0;
+    let resizeRaf = 0;
+    let lastDraw = 0;
+    let frame = 0;
+
+    // Small tiles are generated once, then reused as repeating patterns.
+    // Keeping the canvas at CSS-pixel resolution avoids DPR-scaled cost.
+    const patterns = Array.from({ length: NOISE_TILES }, () =>
+      makeNoiseTile(NOISE_TILE)
+    )
+      .filter((tile): tile is HTMLCanvasElement => tile !== null)
+      .map((tile) => ctx.createPattern(tile, "repeat"))
+      .filter((pattern): pattern is CanvasPattern => pattern !== null);
+
+    if (patterns.length === 0) return;
+
+    const draw = (force = false) => {
+      if (!force && (!visible || reduced)) return;
+      ctx.globalCompositeOperation = "copy";
+      ctx.fillStyle = patterns[frame % patterns.length];
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "source-over";
+      frame++;
     };
-    rafRef.current = requestAnimationFrame(draw);
+
+    const loop = (time: number) => {
+      if (time - lastDraw >= NOISE_FRAME_MS) {
+        lastDraw = time;
+        draw();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    const start = () => {
+      if (!raf && !reduced && visible) {
+        lastDraw = 0;
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
+    const stop = () => {
+      if (!raf) return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    const resize = () => {
+      canvas.width = Math.max(1, window.innerWidth);
+      canvas.height = Math.max(1, window.innerHeight);
+      if (!reduced) draw(true);
+    };
+
+    const onResize = () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        resize();
+      });
+    };
+
+    const onVisibility = () => {
+      visible = document.visibilityState === "visible";
+      if (visible && !reduced) {
+        draw(true);
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    const onMotion = () => {
+      reduced = reduceQuery.matches;
+      if (reduced) {
+        stop();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else {
+        draw(true);
+        start();
+      }
+    };
+
+    resize();
+    start();
+    window.addEventListener("resize", onResize, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    reduceQuery.addEventListener("change", onMotion);
 
     return () => {
-      cancelAnimationFrame(rafRef.current);
-      window.removeEventListener("resize", resize);
+      stop();
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
+      reduceQuery.removeEventListener("change", onMotion);
+    };
+  }, []);
+
+  // Clear any class-removal timers that are still pending on unmount.
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
     };
   }, []);
 
   // ── Horizontal tear ────────────────────────────────────────────────────────
   useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timers = timersRef.current;
     return schedule(
-      () => pulse(tearRef.current, "scar-tearing", JITTER_DUR),
+      () => pulse(tearRef.current, "scar-tearing", JITTER_DUR, timers),
       JITTER_MIN, JITTER_MAX
     );
   }, []);
 
   // ── Flicker + blur — applied to the main app wrapper ─────────────────────
   useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timers = timersRef.current;
     return schedule(() => {
       const wrapper = document.getElementById("scar-wrapper");
-      pulse(wrapper as HTMLElement | null, "scar-flicker", FLICKER_DUR);
+      pulse(wrapper as HTMLElement | null, "scar-flicker", FLICKER_DUR, timers);
     }, FLICKER_MIN, FLICKER_MAX);
   }, []);
 
   useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timers = timersRef.current;
     return schedule(() => {
       const wrapper = document.getElementById("scar-wrapper");
-      pulse(wrapper as HTMLElement | null, "scar-blur-pulse", BLUR_DUR);
+      pulse(wrapper as HTMLElement | null, "scar-blur-pulse", BLUR_DUR, timers);
     }, BLUR_MIN, BLUR_MAX);
   }, []);
 
   // ── RGB split ──────────────────────────────────────────────────────────────
   useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timers = timersRef.current;
     return schedule(() => {
       const shift = (2 + Math.random() * 6).toFixed(1) + "px";
       const r = rgbRedRef.current;
@@ -143,17 +265,21 @@ export default function ScarLayer() {
       b.style.setProperty("--scar-shift", shift);
       r.classList.add("scar-active");
       b.classList.add("scar-active");
-      setTimeout(() => {
+      const id = setTimeout(() => {
         r.classList.remove("scar-active");
         b.classList.remove("scar-active");
+        timers.delete(id);
       }, RGB_DUR);
+      timers.add(id);
     }, RGB_MIN, RGB_MAX);
   }, []);
 
   // ── Oxblood bleed ──────────────────────────────────────────────────────────
   useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timers = timersRef.current;
     return schedule(
-      () => pulse(bleedRef.current, "scar-bleeding", BLEED_DUR),
+      () => pulse(bleedRef.current, "scar-bleeding", BLEED_DUR, timers),
       BLEED_MIN, BLEED_MAX
     );
   }, []);

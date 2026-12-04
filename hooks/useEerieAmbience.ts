@@ -63,15 +63,20 @@ export function useEerieAmbience() {
   const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const glitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [muted, setMuted] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return localStorage.getItem(LS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  // Start from the server-safe default, then load the persisted preference after
+  // mount so the server and first client render stay identical.
+  const [muted, setMuted] = useState(false);
   const mutedRef = useRef(muted);
+  useEffect(() => {
+    let stored = false;
+    try {
+      stored = localStorage.getItem(LS_KEY) === "1";
+    } catch {
+      // Storage can be unavailable; keep the unmuted default.
+    }
+    mutedRef.current = stored;
+    setMuted(stored);
+  }, []);
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
@@ -136,11 +141,14 @@ export function useEerieAmbience() {
     const ctx = new Ctor();
     ctxRef.current = ctx;
 
-    const audio = new Audio(SRC);
+    // The WAV is ~32 MB. Do not fetch it until the graph is created by an
+    // intentional gesture; keep one element for the lifetime of the graph.
+    const audio = new Audio();
     audio.loop = true;
-    audio.preload = "auto";
+    audio.preload = "none";
     audio.crossOrigin = "anonymous";
     audio.volume = 1; // gain handled by Web Audio master
+    audio.src = SRC;
     audioRef.current = audio;
 
     const source = ctx.createMediaElementSource(audio);
@@ -182,11 +190,15 @@ export function useEerieAmbience() {
   }, []);
 
   const start = useCallback(() => {
-    ensureGraph();
+    try {
+      ensureGraph();
+    } catch {
+      return;
+    }
     const ctx = ctxRef.current;
     const audio = audioRef.current;
     if (!ctx) return;
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
     if (!startedRef.current) {
       startedRef.current = true;
       applyMode(false);
@@ -196,9 +208,8 @@ export function useEerieAmbience() {
     void audio?.play().catch(() => {});
   }, [ensureGraph, applyMode, scheduleRandomGlitch]);
 
-  // build once on mount
+  // Release all audio resources when the component unmounts.
   useEffect(() => {
-    ensureGraph();
     return () => {
       if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
       if (glitchTimerRef.current) clearTimeout(glitchTimerRef.current);
@@ -206,7 +217,7 @@ export function useEerieAmbience() {
       const audio = audioRef.current;
       try { audio?.pause(); if (audio) { audio.src = ""; audio.load(); } } catch { /* noop */ }
       const ctx = ctxRef.current;
-      if (ctx) void ctx.close();
+      if (ctx) void ctx.close().catch(() => {});
       ctxRef.current = null;
       audioRef.current = null;
       masterRef.current = null;
@@ -215,7 +226,7 @@ export function useEerieAmbience() {
       noiseRef.current = null;
       startedRef.current = false;
     };
-  }, [ensureGraph]);
+  }, []);
 
   // start on first user gesture (autoplay policy)
   useEffect(() => {
@@ -241,30 +252,25 @@ export function useEerieAmbience() {
   }, [setStressed]);
 
   const toggleMuted = useCallback(() => {
-    setMuted((m) => {
-      const next = !m;
-      try { localStorage.setItem(LS_KEY, next ? "1" : "0"); } catch { /* noop */ }
-      const ctx = ctxRef.current;
-      const master = masterRef.current;
-      const audio = audioRef.current;
-      if (ctx && master) ramp(master.gain, next ? 0 : CALM_GAIN, ctx);
-      if (next) audio?.pause();
-      else { void ctx?.resume(); void audio?.play().catch(() => {}); }
-      if (next) applyMode(false);
-      return next;
-    });
-  }, [applyMode, ramp]);
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    try { localStorage.setItem(LS_KEY, next ? "1" : "0"); } catch { /* noop */ }
 
-  // persist + sync
-  useEffect(() => {
-    const audio = audioRef.current;
     const ctx = ctxRef.current;
     const master = masterRef.current;
-    if (muted) { audio?.pause(); }
-    else if (startedRef.current) { void ctx?.resume(); void audio?.play().catch(() => {}); }
-    if (ctx && master) ramp(master.gain, muted ? 0 : CALM_GAIN, ctx);
-    try { localStorage.setItem(LS_KEY, muted ? "1" : "0"); } catch { /* noop */ }
-  }, [muted, ramp]);
+    const audio = audioRef.current;
+
+    if (next) {
+      if (ctx && master) ramp(master.gain, 0, ctx);
+      audio?.pause();
+      return;
+    }
+
+    // Unmuting is an intentional gesture: build the graph lazily if needed.
+    start();
+    if (ctx && master) ramp(master.gain, CALM_GAIN, ctx);
+  }, [ramp, start]);
 
   return { muted, toggleMuted };
 }

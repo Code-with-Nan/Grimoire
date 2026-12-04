@@ -5,8 +5,10 @@ import "./fonts.scss";
 
 const literata = Literata({
   subsets: ["latin"],
-  weight: ["200", "300", "400", "500", "600", "700", "800", "900"],
-  style: ["normal", "italic"],
+  // Grimoire uses normal-weight 400, 600, and 700 only. Loading the full
+  // 200–900 range in both styles pulled in an unused italic face.
+  weight: ["400", "600", "700"],
+  style: ["normal"],
   variable: "--font-literata",
   display: "swap",
 });

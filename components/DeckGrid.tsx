@@ -2,6 +2,7 @@
 
 import { Trash2, Layers } from 'lucide-react';
 import { ActiveNav, FlashcardDeck } from '../data/types';
+import { formatLastStudied } from '../data/format';
 
 interface DeckGridProps {
   activeNav: ActiveNav;
@@ -31,32 +32,44 @@ export default function DeckGrid({ activeNav, decks, onSelectDeck, onDeleteDeck 
           {decks.map((deck) => (
             <div
               key={deck.id}
-              onClick={() => onSelectDeck(deck.id)}
-              className="rounded-2xl p-6 cursor-pointer transition flex flex-col justify-between gap-6 group"
+              className="relative rounded-2xl p-6 cursor-pointer transition flex flex-col group"
               style={{ background: 'var(--gradient-deck)' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--gradient-deck-hover)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--gradient-deck)'; }}
             >
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs text-[var(--text-tertiary)] uppercase tracking-widest flex items-center gap-2">
-                    <Layers className="w-4 h-4" />
-                    {deck.category}
-                  </span>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onDeleteDeck(deck.id); }}
-                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] transition opacity-0 group-hover:opacity-100"
-                    title="Delete deck"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+              {/* Full-card select target (kept separate from the delete action) */}
+              <button
+                type="button"
+                onClick={() => onSelectDeck(deck.id)}
+                aria-label={`Open deck ${deck.title}`}
+                className="absolute inset-0 z-0 w-full h-full rounded-2xl cursor-pointer bg-transparent"
+              />
+
+              <div className="relative z-10 flex flex-1 flex-col justify-between gap-6 pointer-events-none">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs text-[var(--text-tertiary)] uppercase tracking-widest flex items-center gap-2">
+                      <Layers className="w-4 h-4" />
+                      {deck.category}
+                    </span>
+                  </div>
+                  <h3 className="text-base text-[var(--text-primary)]">{deck.title}</h3>
                 </div>
-                <h3 className="text-base text-[var(--text-primary)]">{deck.title}</h3>
+                <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                  <span>{deck.cards.length} cards</span>
+                  <span>Studied {formatLastStudied(deck)}</span>
+                </div>
               </div>
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>{deck.cards.length} cards</span>
-                <span>Studied {deck.lastStudied}</span>
-              </div>
+
+              <button
+                type="button"
+                onClick={() => onDeleteDeck(deck.id)}
+                aria-label={`Delete deck ${deck.title}`}
+                className="absolute top-6 right-6 z-20 p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] transition opacity-0 group-hover:opacity-100 focus-visible:opacity-100 reveal-on-touch"
+                title="Delete deck"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
           ))}
         </div>
