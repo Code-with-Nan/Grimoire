@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { FlashcardDeck } from '../data/types';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { motion } from 'framer-motion';
 
 interface CreateDeckModalProps {
@@ -18,6 +19,11 @@ interface CreateDeckModalProps {
 export default function CreateDeckModal({ onClose, onCreateDeck }: CreateDeckModalProps) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  useDialogA11y({ panelRef, onClose, initialFocusRef: titleInputRef });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,18 +52,19 @@ export default function CreateDeckModal({ onClose, onCreateDeck }: CreateDeckMod
       className="fixed inset-0 bg-[var(--backdrop)] z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Create flashcard deck"
+      aria-labelledby={titleId}
     >
       <motion.div
+        ref={panelRef}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 8 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="bg-[var(--surface-modal)] border border-[var(--border-hairline)] rounded-2xl w-full max-w-md p-8"
+        className="bg-[var(--surface-modal)] border border-[var(--border-modal)] rounded-2xl w-full max-w-md p-8 shadow-[var(--shadow-modal)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 mb-8">
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">New deck</h2>
+          <h2 id={titleId} className="text-base font-semibold text-[var(--text-primary)]">New deck</h2>
           <button
             type="button"
             onClick={onClose}
@@ -76,9 +83,9 @@ export default function CreateDeckModal({ onClose, onCreateDeck }: CreateDeckMod
             </label>
             <input
               id="deck-title"
+              ref={titleInputRef}
               type="text"
               required
-              autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Untitled"
@@ -112,7 +119,7 @@ export default function CreateDeckModal({ onClose, onCreateDeck }: CreateDeckMod
             <button
               type="submit"
               disabled={!title.trim()}
-              className="px-5 py-2 rounded-lg bg-[var(--gold)] hover:bg-[var(--gold-dim)] disabled:bg-[var(--surface-sunken)] disabled:text-[var(--text-disabled)] disabled:cursor-not-allowed text-xs font-semibold text-[var(--text-on-gold)] transition"
+              className="px-5 py-2 rounded-lg bg-[var(--gold)] hover:bg-[var(--gold-hover)] disabled:bg-[var(--surface-disabled)] disabled:text-[var(--text-disabled)] disabled:cursor-not-allowed text-xs font-semibold text-[var(--text-on-gold)] transition"
             >
               Create deck
             </button>

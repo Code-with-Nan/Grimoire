@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X, Pencil } from 'lucide-react';
 import { Flashcard } from '../data/types';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { motion } from 'framer-motion';
 
 interface EditCardModalProps {
@@ -14,6 +15,11 @@ interface EditCardModalProps {
 export default function EditCardModal({ card, onClose, onSave }: EditCardModalProps) {
   const [term, setTerm] = useState(card.term);
   const [definition, setDefinition] = useState(card.definition);
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const termInputRef = useRef<HTMLInputElement>(null);
+
+  useDialogA11y({ panelRef, onClose, initialFocusRef: termInputRef });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,23 +37,25 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
       className="fixed inset-0 bg-[var(--backdrop)] z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Edit card"
+      aria-labelledby={titleId}
     >
       <motion.div
+        ref={panelRef}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 8 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="bg-[var(--surface-modal)] border border-[var(--border-hairline)] rounded-2xl max-w-md w-full p-8"
+        className="bg-[var(--surface-modal)] border border-[var(--border-modal)] rounded-2xl max-w-md w-full p-8 shadow-[var(--shadow-modal)]"
       >
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-[var(--surface-active)] flex items-center justify-center shrink-0">
               <Pencil className="w-4 h-4 text-[var(--text-secondary)]" />
             </div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">Edit Card</h2>
+            <h2 id={titleId} className="text-base font-bold text-[var(--text-primary)]">Edit Card</h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
             className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition shrink-0"
@@ -63,6 +71,7 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
             </label>
             <input
               id="edit-term"
+              ref={termInputRef}
               type="text"
               required
               value={term}
@@ -95,7 +104,7 @@ export default function EditCardModal({ card, onClose, onSave }: EditCardModalPr
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[var(--gold)] hover:bg-[var(--gold-dim)] text-xs font-bold text-[var(--text-on-gold)] transition"
+              className="px-5 py-2 rounded-xl bg-[var(--gold)] hover:bg-[var(--gold-hover)] text-xs font-bold text-[var(--text-on-gold)] transition"
             >
               Save Changes
             </button>

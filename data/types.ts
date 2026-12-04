@@ -5,12 +5,30 @@ export interface Flashcard {
   starred?: boolean;
 }
 
+export interface StudySession {
+  id: string;
+  completedAt: string;
+  totalCards: number;
+  mastered: number;
+  lost: number;
+  passes: number;
+}
+
+export interface StudySessionResult {
+  totalCards: number;
+  mastered: number;
+  lost: number;
+  passes: number;
+}
+
 export interface FlashcardDeck {
   id: string;
   title: string;
   category: string;
   cardCount: number;
   lastStudied: string;
+  lastStudiedAt?: string;
+  studyHistory?: StudySession[];
   cards: Flashcard[];
 }
 

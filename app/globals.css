@@ -1,167 +1,172 @@
 @import "tailwindcss";
 
 /* ════════════════════════════════════════════════════════════════════════════
-   GRIMOIRE EERIE THEME — color tokens
-   Only the 8 palette colors exist. Every other token is one palette color at
-   reduced opacity, or a mix of two palette colors. No other hues. No pure
-   black / pure white. Colors only — no layout, effect, or shape changes.
+   GRIMOIRE — MIDNIGHT PARCHMENT (palette A)
+   Semantic tokens are the source of truth. Base names are retained so existing
+   effects (ScarLayer, grain, vignette) keep working without component rewrites.
+   Colors only — no layout, effect, or shape changes.
    ════════════════════════════════════════════════════════════════════════════ */
 :root {
   color-scheme: dark;
 
-  /* ── 1. Required palette tokens (exact values) ─────────────────────────── */
-  --obsidian:  #030303;
-  --charcoal:  #2A2A2E;
-  --aubergine: #332632;
-  --parchment: #E8DCC3;
-  --gold:      #C9A227;
-  --lavender:  #82768F;
-  --oxblood:   #6e1616;
-  --sage:      #777D68;
+  /* ── 1. Palette anchors ────────────────────────────────────────────────── */
+  --obsidian:  #070607;
+  --charcoal:  #1A161B;
+  --aubergine: #29212E;
+  --parchment: #E7DCC4;
+  --gold:      #C6A15B;
+  --lavender:  #9D929A;
+  --blood-red: #8B0000;
+  --oxblood:   var(--blood-red);
+  --sage:      #91A47C;
 
-  /* ── 2. Surfaces ───────────────────────────────────────────────────────── */
-  /* page background AND sidebar: solid obsidian, identical */
-  --surface-page:      var(--obsidian);
-  --surface-sidebar:   var(--obsidian);
-  /* flashcard face: obsidian + faint aubergine tint */
-  --surface-card:      color-mix(in srgb, var(--aubergine) 35%, var(--obsidian));
-  /* flipped definition side: slightly warmer, bruised aubergine shift */
-  --surface-card-back: color-mix(in srgb, var(--aubergine) 55%, var(--obsidian));
-  /* card list rows / inputs / modal base rows: obsidian */
-  --surface-row:       var(--obsidian);
-  /* inputs: obsidian at 60% fill */
-  --surface-input:     color-mix(in srgb, var(--obsidian) 60%, transparent);
-  /* modal surface: solid obsidian (darker), hairline border; no aubergine lift */
-  --surface-modal:     var(--obsidian);
-  /* sunken wells (kbd, toggle tracks, empty panels): obsidian + faint charcoal depth */
-  --surface-sunken:    color-mix(in srgb, var(--charcoal) 25%, var(--obsidian));
-  /* hover: charcoal at 40% */
-  --surface-hover:     color-mix(in srgb, var(--charcoal) 40%, transparent);
-  /* active sidebar item: aubergine at 40% */
-  --surface-active:    color-mix(in srgb, var(--aubergine) 40%, transparent);
-  /* modal backdrop: obsidian at 70% */
-  --backdrop:          color-mix(in srgb, var(--obsidian) 70%, transparent);
-  /* disabled fills */
+  /* Exact approved role values */
+  --primary-accent:   #C6A15B;
+  --secondary-accent: var(--blood-red);
+  --success:          #91A47C;
+  --warning:          #C3924F;
+  /* Semantic error red, intentionally red and contrast-safe on dark surfaces. */
+  --error:            #CF6269;
+  --focus:            #D8B968;
+  --text-on-gold:     #070607;
+  --text-on-oxblood:  #FFF7EB;
+  --text-on-success:  #070607;
+  --text-on-error:    #070607;
+
+  /* ── 2. Surfaces — clear but restrained hierarchy ──────────────────────── */
+  --surface-page:      #070607;                    /* main application */
+  --surface-secondary: #0C0A0D;                    /* sidebar / top bar */
+  --surface-sidebar:   var(--surface-secondary);
+  --surface-elevated:  #151116;                    /* cards / dialogs */
+  --surface-card:      var(--surface-elevated);
+  --surface-card-back: #1D1820;                    /* flipped face base */
+  --surface-row:       var(--surface-page);
+  --surface-input:     var(--surface-page);        /* recessed fields */
+  --surface-modal:     var(--surface-elevated);
+  --surface-sunken:    #100D12;                    /* wells, kbd, tracks */
+  --surface-hover:     #1A161B;
+  --surface-active:    #29212E;
+  --surface-disabled:  #121014;
+  --backdrop:          color-mix(in srgb, var(--surface-page) 80%, transparent);
 
   /* ── 3. Borders / hairlines ────────────────────────────────────────────── */
-  /* sidebar seam: 1px parchment at 4% */
-  --border-hairline:   color-mix(in srgb, var(--parchment) 4%, transparent);
-  /* row dividers + input borders: parchment at 6% */
-  --border-subtle:     color-mix(in srgb, var(--parchment) 6%, transparent);
-  /* modal border: parchment at 8% */
-  --border-modal:      color-mix(in srgb, var(--parchment) 8%, transparent);
-  /* flashcard border: lavender at 15% */
-  --border-card:       color-mix(in srgb, var(--lavender) 15%, transparent);
-  /* modal border alt: lavender at 12% */
-  /* unstarred star: lavender at 40% */
-  --star-off:          color-mix(in srgb, var(--lavender) 40%, transparent);
+  --border-hairline:      #3A323B;                 /* seams / dividers */
+  --border-subtle:        color-mix(in srgb, var(--border-hairline) 64%, transparent);
+  --border-modal:         var(--border-control);   /* visible dialog boundary */
+  --border-card:          var(--border-control);   /* flashcard boundary */
+  --border-control:       #6E626E;                 /* visible input boundary */
+  --border-control-hover: #8A7C8A;
+  --star-off:             #8A7C8A;
 
-  /* ── 4. Text ───────────────────────────────────────────────────────────── */
-  /* primary (terms, titles): parchment at 85%, never full brightness */
-  --text-primary:      color-mix(in srgb, var(--parchment) 85%, transparent);
-  /* secondary (labels, counters, placeholders, inactive icons): lavender 70% */
-  --text-secondary:    color-mix(in srgb, var(--lavender) 70%, transparent);
-  /* tiny <14px labels: lavender 70% mixed with parchment 30% to keep >=4.5:1 */
-  --text-tertiary:     color-mix(in srgb, var(--lavender) 70%, var(--parchment) 30%);
-  /* disabled: parchment at 25% */
-  --text-disabled:     color-mix(in srgb, var(--parchment) 25%, transparent);
-  /* placeholder: lavender 70% */
-  --text-placeholder:  var(--text-secondary);
-  /* on-gold text */
-  --text-on-gold:      var(--obsidian);
-  /* sage text (known / success) */
-  --text-sage:         var(--sage);
-  /* on-oxblood text */
-  --text-on-oxblood:   color-mix(in srgb, var(--parchment) 90%, transparent);
+  /* ── 4. Text — primary > secondary > muted, all on-background safe ─────── */
+  --text-primary:      #E7DCC4;
+  --text-secondary:    #B9AD9C;
+  --text-muted:        #9D929A;
+  --text-tertiary:     var(--text-muted);           /* legacy alias */
+  --text-disabled:     #857C72;
+  --text-placeholder:  var(--text-muted);
+  --text-sage:         var(--success);
+  --text-success:      var(--success);
+  --text-warning:      var(--warning);
+  --text-error:        var(--error);
 
-  /* ── 5. Gold — the single light source ─────────────────────────────────── */
-  --gold-dim:    color-mix(in srgb, var(--gold) 50%, transparent);   /* 2nd gold */
-  --gold-ring:   color-mix(in srgb, var(--gold) 20%, transparent);   /* focus ring 3px */
-  --gold-select: color-mix(in srgb, var(--gold) 25%, transparent);   /* selection */
+  /* ── 5. Brass — the single light source ────────────────────────────────── */
+  --gold-hover:  var(--focus);
+  --gold-dim:    color-mix(in srgb, var(--gold) 50%, transparent);
+  --gold-ring:   color-mix(in srgb, var(--focus) 30%, transparent);
+  --gold-select: color-mix(in srgb, var(--gold) 26%, transparent);
   /* ── 6. Progress bar ───────────────────────────────────────────────────── */
-  --progress-track: var(--charcoal); /* track charcoal; fill is solid --gold */
+  --progress-track: var(--surface-hover); /* fill is --gradient-gold */
 
-  /* ── 7. Oxblood — hidden menace (destructive / hover marker only) ──────── */
-  --oxblood-fill:    var(--oxblood);
-  --oxblood-hover:   color-mix(in srgb, var(--oxblood) 15%, transparent);
-  --oxblood-strong:  color-mix(in srgb, var(--oxblood) 25%, transparent);
+  /* ── 7. Blood red — restrained menace, destructive / hover marker ──────── */
+  --oxblood-fill:    var(--secondary-accent);
+  --oxblood-hover:   color-mix(in srgb, var(--secondary-accent) 22%, transparent);
+  --oxblood-strong:  var(--secondary-accent);
 
-  /* ── 8. Sage — known / success (small text or dots) ────────────────────── */
-  --sage-soft:       color-mix(in srgb, var(--sage) 15%, transparent);
+  /* ── 8. Sage — known / success ─────────────────────────────────────────── */
+  --sage-soft:       color-mix(in srgb, var(--success) 18%, transparent);
 
-  /* ── 9. Gradients — multi-stop, all palette-derived ────────────────────── */
-  /* Gold vein: deep gold → bright gold → dim gold  (progress bar fill, CTA bg) */
+  /* ── 9. Gradients — palette-derived, readable at every stop ────────────── */
+  /* Brass vein: all stops keep dark CTA text above 4.5:1. */
   --gradient-gold:
     linear-gradient(135deg,
-      color-mix(in srgb, var(--gold) 60%, var(--obsidian)) 0%,
+      color-mix(in srgb, var(--gold) 82%, var(--surface-page)) 0%,
       var(--gold) 45%,
-      color-mix(in srgb, var(--gold) 75%, var(--parchment)) 100%);
+      var(--focus) 100%);
 
-  /* Aubergine-to-charcoal fog (deck card bg) */
+  /* Deck card: elevated into faint aubergine, with a blood-red edge. */
   --gradient-deck:
     linear-gradient(145deg,
-      color-mix(in srgb, var(--aubergine) 55%, var(--obsidian)) 0%,
-      color-mix(in srgb, var(--charcoal)  30%, var(--obsidian)) 60%,
-      color-mix(in srgb, var(--aubergine) 20%, var(--obsidian)) 100%);
+      var(--surface-elevated) 0%,
+      color-mix(in srgb, var(--surface-active) 48%, var(--surface-elevated)) 60%,
+      color-mix(in srgb, var(--secondary-accent) 8%, var(--surface-elevated)) 100%);
 
-  /* Deck hover — slightly lifted aubergine-charcoal */
+  /* Deck hover: enough lift to read, not enough to flatten metadata. */
   --gradient-deck-hover:
     linear-gradient(145deg,
-      color-mix(in srgb, var(--aubergine) 70%, var(--charcoal))  0%,
-      color-mix(in srgb, var(--charcoal)  55%, var(--obsidian)) 55%,
-      color-mix(in srgb, var(--lavender)  18%, var(--aubergine)) 100%);
+      var(--surface-active) 0%,
+      color-mix(in srgb, var(--surface-active) 72%, var(--surface-elevated)) 55%,
+      color-mix(in srgb, var(--secondary-accent) 8%, var(--surface-active)) 100%);
 
-  /* Card front — cool aubergine-obsidian mist */
+  /* Flashcard front: quiet aubergine depth. */
   --gradient-card-front:
     linear-gradient(160deg,
-      color-mix(in srgb, var(--aubergine) 45%, var(--obsidian)) 0%,
-      color-mix(in srgb, var(--obsidian)  85%, var(--aubergine)) 50%,
-      color-mix(in srgb, var(--charcoal)  20%, var(--obsidian)) 100%);
+      var(--surface-elevated) 0%,
+      color-mix(in srgb, var(--surface-active) 30%, var(--surface-elevated)) 50%,
+      var(--surface-page) 100%);
 
-  /* Card back — warmer, bruised aubergine-lavender tint */
+  /* Flashcard back: warmer, bruised aubergine. */
   --gradient-card-back:
     linear-gradient(160deg,
-      color-mix(in srgb, var(--aubergine) 65%, var(--obsidian))  0%,
-      color-mix(in srgb, var(--lavender)  20%, var(--aubergine)) 50%,
-      color-mix(in srgb, var(--aubergine) 40%, var(--charcoal))  100%);
+      color-mix(in srgb, var(--surface-active) 50%, var(--surface-elevated)) 0%,
+      color-mix(in srgb, var(--secondary-accent) 8%, var(--surface-elevated)) 50%,
+      color-mix(in srgb, var(--surface-active) 35%, var(--surface-elevated)) 100%);
 
-  /* Sidebar accent strip — obsidian + aubergine whisper */
+  /* Sidebar / top bar secondary background. */
   --gradient-sidebar:
     linear-gradient(180deg,
-      color-mix(in srgb, var(--aubergine) 12%, var(--obsidian)) 0%,
-      var(--obsidian) 60%,
-      color-mix(in srgb, var(--charcoal) 10%, var(--obsidian)) 100%);
+      var(--surface-secondary) 0%,
+      var(--surface-page) 55%,
+      var(--surface-sunken) 100%);
 
-  /* Results bg — near-black with oxblood deep fade */
+  /* Results background: near-black with a deep blood-red fade. */
   --gradient-results:
     radial-gradient(ellipse 80% 60% at 20% 30%,
-      color-mix(in srgb, var(--oxblood) 20%, var(--obsidian)) 0%,
-      var(--obsidian) 65%);
+      color-mix(in srgb, var(--secondary-accent) 16%, var(--surface-page)) 0%,
+      var(--surface-page) 65%);
 
-  /* Oxblood danger — oxblood to deeper oxblood (destructive btn hover) */
+  /* Destructive: light text remains readable across the whole fill. */
   --gradient-oxblood:
     linear-gradient(135deg,
-      color-mix(in srgb, var(--oxblood) 90%, var(--aubergine)) 0%,
-      color-mix(in srgb, var(--oxblood) 60%, var(--obsidian))  100%);
+      color-mix(in srgb, var(--secondary-accent) 92%, var(--surface-elevated)) 0%,
+      color-mix(in srgb, var(--secondary-accent) 68%, var(--surface-page)) 100%);
 
-  /* Sage success — sage to muted sage-lavender */
+  /* Success: paired with dark ink (--text-on-success). */
   --gradient-sage:
     linear-gradient(135deg,
-      color-mix(in srgb, var(--sage) 55%, var(--obsidian))    0%,
-      color-mix(in srgb, var(--sage) 30%, var(--lavender))    100%);
+      var(--success) 0%,
+      color-mix(in srgb, var(--success) 82%, var(--surface-page)) 100%);
 
   /* Selection highlight ─────────────────────────────────────────────────── */
-  --selection:       var(--gold-select); /* gold at 25% */
+  --selection: var(--gold-select);
 
   /* ── 10. Scrollbar ─────────────────────────────────────────────────────── */
-  --scrollbar-thumb: color-mix(in srgb, var(--charcoal) 60%, transparent); /* charcoal 60% */
+  --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 34%, transparent);
   --scrollbar-track: transparent;
 
-  /* ── 11. Shadows — soft + dark only, palette-derived (no pure black) ────── */
-  --shadow-modal: 0 24px 64px color-mix(in srgb, var(--obsidian) 60%, transparent);
+  /* ── 11. Shadows — soft + dark only, palette-derived ───────────────────── */
+  --shadow-modal: 0 24px 64px color-mix(in srgb, var(--surface-page) 72%, transparent);
 
-  /* ── 12. Focus ring: 1px gold border + 3px ring gold at 20% ────────────── */
-  --focus-ring: 0 0 0 3px var(--gold-ring);
+  /* ── 12. Focus: solid brass outline + soft halo ────────────────────────── */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus) 30%, transparent);
+
+  /* ── 13. Loader / ritual blood red — preserve the flash, own its palette ─ */
+  --loader-bg:          var(--surface-page);
+  --loader-crimson:     var(--secondary-accent);
+  --loader-flash:       color-mix(in srgb, var(--secondary-accent) 42%, var(--surface-page));
+  --loader-glow-soft:   color-mix(in srgb, var(--secondary-accent) 32%, transparent);
+  --loader-glow-strong: color-mix(in srgb, var(--secondary-accent) 92%, transparent);
+  --loader-glow-deep:   color-mix(in srgb, var(--blood-red) 55%, transparent);
 }
 
 html,
@@ -170,11 +175,11 @@ body {
   color: var(--text-primary);
 }
 
-/* Flat controls: color only, no layout change */
+/* Flat controls: visible field boundary, recessed fill */
 .control-flat {
   background-color: var(--surface-input);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   outline: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -185,24 +190,32 @@ body {
 
 .control-flat:hover {
   background-color: var(--surface-hover);
+  border-color: var(--border-control-hover);
 }
 
 .control-flat:focus {
   background-color: var(--surface-input);
-  border-color: var(--gold);
+  border-color: var(--focus);
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-/* Focus ring everywhere: 1px gold border + 3px ring gold at 20%.
-   Keyboard focus only; no outer glow. */
+/* Focus ring everywhere: solid brass outline with a dark gap so it remains
+   visible on both dark surfaces and brass CTAs. Keyboard focus only. */
 :where(button, [role="button"], input, textarea, select, a, [tabindex]):focus-visible {
-  outline: 1px solid var(--gold);
-  outline-offset: 0;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
 }
 
-/* Scrollbars — slim, charcoal thumb, transparent track */
+/* Hover-only actions must also be visible where hover is unavailable. */
+@media (hover: none), (pointer: coarse) {
+  .reveal-on-touch {
+    opacity: 1 !important;
+  }
+}
+
+/* Scrollbars — slim, muted thumb, transparent track */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -223,7 +236,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--charcoal) 80%, transparent);
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
 }
 
 /* ─── Results screen animations ─────────────────────────────────────────── */
@@ -390,6 +403,14 @@ body {
   .animate-eerie-vanish,
   .animate-eerie-drift,
   .animate-eerie-gradient { animation: none; }
+
+  .animate-trophy-pop,
+  .animate-trophy-float,
+  .animate-halo-pulse,
+  .animate-sparkle,
+  .animate-rise-in,
+  .animate-ring-draw,
+  .animate-shine-sweep { animation: none; }
 }
 
 
@@ -553,7 +574,9 @@ body {
   .scar-vignette,
   .scar-noise-canvas,
   .scar-tear,
-  .scar-bleed { display: none; }
+  .scar-bleed,
+  .scar-rgb-red,
+  .scar-rgb-blue { display: none; }
   .scar-blur-pulse,
   .scar-flicker { animation: none !important; }
 }

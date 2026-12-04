@@ -28,10 +28,12 @@ function NavButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
       className={`w-full flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition ${
         active
-          ? 'bg-[var(--surface-active)] text-[var(--text-primary)]'
+          ? 'bg-[var(--surface-active)] text-[var(--text-primary)] shadow-[inset_2px_0_0_var(--gold)]'
           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
       }`}
     >
@@ -62,6 +64,7 @@ export default function Sidebar({
       {/* Collapse */}
       <div className="flex items-center justify-end px-3 mb-6">
         <button
+          type="button"
           onClick={onToggleSidebar}
           aria-label="Collapse sidebar"
           title="Collapse sidebar"
@@ -72,7 +75,7 @@ export default function Sidebar({
       </div>
 
       {/* Primary nav */}
-      <nav className="space-y-1">
+      <nav aria-label="Primary" className="space-y-1">
         <NavButton
           active={activeNav === 'home'}
           onClick={() => onNavChange('home')}
@@ -105,11 +108,13 @@ export default function Sidebar({
               <div
                 key={deck.id}
                 className={`group flex items-center rounded-md transition ${
-                  selected ? 'bg-[var(--surface-active)]' : 'hover:bg-[var(--surface-hover)]'
+                  selected ? 'bg-[var(--surface-active)] shadow-[inset_2px_0_0_var(--gold)]' : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 <button
+                  type="button"
                   onClick={() => onSelectDeck(deck.id)}
+                  aria-current={selected ? 'true' : undefined}
                   className={`flex-1 min-w-0 text-left px-3 py-1.5 text-sm truncate transition ${
                     selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
@@ -124,8 +129,10 @@ export default function Sidebar({
                   {deck.cards.length}
                 </span>
                 <button
+                  type="button"
                   onClick={() => onDeleteDeck(deck.id)}
-                  className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] opacity-0 group-hover:opacity-100 transition shrink-0 mr-1"
+                  aria-label={`Delete deck ${deck.title}`}
+                  className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-on-oxblood)] hover:bg-[var(--oxblood-fill)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 reveal-on-touch transition shrink-0 mr-1"
                   title="Delete deck"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
